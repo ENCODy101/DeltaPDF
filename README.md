@@ -1,0 +1,76 @@
+# 📄 BESTER PDF Editor
+
+Ein schneller, vollständig **lokaler** PDF-Editor im Browser — inspiriert von
+[PDF-XChange Editor](https://www.pdf-xchange.com/product/pdf-xchange-editor):
+funktionsdicht, schnell, ohne Cloud, ohne Installation, ohne Abo.
+
+## Starten
+
+Einfach **`index.html` doppelklicken** — läuft komplett offline im Browser
+(Edge/Chrome/Firefox). Kein Server, kein Build, keine Internetverbindung nötig;
+alle Bibliotheken liegen lokal in `libs/`.
+
+## Funktionen
+
+**Anzeigen**
+- Fortlaufendes Scrollen, Seitenminiaturansichten, Seitennavigation
+- Zoom (Strg+Mausrad, Buttons, An-Breite / Ganze-Seite), bis 600 %
+- Textauswahl und **Volltextsuche** mit Treffer-Hervorhebung und Navigation
+- Lazy Rendering — auch große Dokumente bleiben flüssig
+
+**Anmerkungen** (werden beim Speichern fest ins PDF eingebettet)
+- ✏️ Freihand-Stift · 🖍️ Textmarker (transparent, Multiply-Blend)
+- Linie, Pfeil, Rechteck, Ellipse (Shift = gerade/quadratisch)
+- 𝐓 Textfelder (mehrzeilig, Umlaute, Farbe, Schriftgröße)
+- ⬜ Whiteout zum Abdecken von Inhalten
+- 🖼️ Bilder/Stempel (PNG/JPEG) einfügen, verschieben, skalieren
+- Auswählen, Verschieben, Größe ändern, Löschen, **Undo/Redo**
+
+**Seiten verwalten**
+- Drehen (links/rechts — Anmerkungen drehen korrekt mit)
+- Löschen, Verschieben (hoch/runter), leere Seite einfügen
+- Einzelne Seite als PDF **extrahieren**
+- Mehrere PDFs **zusammenführen** (Anhängen-Button oder Drag & Drop)
+
+**Speichern**
+- Export als neues PDF über pdf-lib — Seitenreihenfolge, Drehungen und alle
+  Anmerkungen werden übernommen; gedrehte Seiten werden korrekt behandelt
+
+## Tastenkürzel
+
+| Kürzel | Funktion |
+|---|---|
+| `Strg+O` / `Strg+S` | Öffnen / Speichern |
+| `Strg+F` | Suchen (Enter = weiter, Shift+Enter = zurück) |
+| `Strg+Z` / `Strg+Y` | Rückgängig / Wiederholen |
+| `Strg` + `+`/`−`/Mausrad | Zoom |
+| `V P H L A R E T W` | Werkzeuge |
+| `Entf` | Ausgewählte Anmerkung löschen |
+| `Esc` | Auswahl aufheben / zurück zur Auswahl |
+
+## Technik
+
+| Komponente | Zweck |
+|---|---|
+| [pdf.js](https://mozilla.github.io/pdf.js/) 3.11 | Rendering, Textebene, Suche |
+| [pdf-lib](https://pdf-lib.js.org/) 1.17 | Seiten kopieren/drehen, Anmerkungen zeichnen, Export |
+
+Anmerkungen werden in Viewport-Koordinaten (Skalierung 1) gehalten und beim
+Export über `viewport.convertToPdfPoint` in den PDF-Benutzerraum transformiert —
+dadurch stimmen Positionen auch auf gedrehten Seiten exakt.
+
+## Selbsttest
+
+```powershell
+powershell -File test\run-selftest.ps1
+```
+
+Erzeugt headless (Edge) ein Test-PDF, öffnet es im Editor, setzt alle
+Anmerkungstypen, dreht/verschiebt Seiten, sucht, exportiert, re-importiert und
+prüft das Ergebnis inklusive Pixeltest des gerenderten Exports.
+
+## Grenzen (Roadmap)
+
+- Kein Bearbeiten von vorhandenem PDF-Text (Workaround: Whiteout + Textfeld)
+- Kein OCR, kein Ausfüllen interaktiver AcroForm-Formulare
+- Passwortgeschützte PDFs: Öffnen mit Passwort ja, Export entfernt ggf. den Schutz nicht zuverlässig

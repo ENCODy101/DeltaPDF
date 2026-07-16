@@ -1,0 +1,14 @@
+{
+  "folders": [
+    {
+      "path": "."
+    }
+  ],
+  "extensions": {
+    "recommendations": [
+      "github.vscode-github-actions",
+      "github.vscode-pull-request-github",
+      
+    ]
+  }
+}

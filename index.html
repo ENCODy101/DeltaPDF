@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BESTER PDF Editor</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📄</text></svg>">
+</head>
+<body>
+
+<header id="toolbar">
+  <div class="tb-group tb-brand" title="BESTER PDF Editor">📄<span class="brand-text">BESTER<b>PDF</b></span></div>
+
+  <div class="tb-group">
+    <button id="btnOpen" class="tb-btn" title="PDF öffnen (Strg+O)">📂<span>Öffnen</span></button>
+    <button id="btnMerge" class="tb-btn needs-doc" title="Weitere PDF anhängen (zusammenführen)">➕<span>Anhängen</span></button>
+    <button id="btnSave" class="tb-btn tb-primary needs-doc" title="Als PDF speichern (Strg+S)">💾<span>Speichern</span></button>
+  </div>
+
+  <div class="tb-sep"></div>
+
+  <div class="tb-group tb-tools needs-doc">
+    <button class="tb-btn tool-btn active" data-tool="select" title="Auswählen / Verschieben (V)">🖱️<span>Auswahl</span></button>
+    <button class="tb-btn tool-btn" data-tool="pen" title="Freihand-Stift (P)">✏️<span>Stift</span></button>
+    <button class="tb-btn tool-btn" data-tool="highlight" title="Textmarker (H)">🖍️<span>Marker</span></button>
+    <button class="tb-btn tool-btn" data-tool="line" title="Linie (L)">╱<span>Linie</span></button>
+    <button class="tb-btn tool-btn" data-tool="arrow" title="Pfeil (A)">➔<span>Pfeil</span></button>
+    <button class="tb-btn tool-btn" data-tool="rect" title="Rechteck (R)">▭<span>Rechteck</span></button>
+    <button class="tb-btn tool-btn" data-tool="ellipse" title="Ellipse (E)">◯<span>Ellipse</span></button>
+    <button class="tb-btn tool-btn" data-tool="text" title="Textfeld (T)">𝐓<span>Text</span></button>
+    <button class="tb-btn tool-btn" data-tool="whiteout" title="Abdecken / Whiteout (W)">⬜<span>Abdecken</span></button>
+    <button id="btnImage" class="tb-btn" title="Bild / Stempel einfügen">🖼️<span>Bild</span></button>
+  </div>
+
+  <div class="tb-sep"></div>
+
+  <div class="tb-group needs-doc">
+    <label class="tb-field" title="Farbe"><input type="color" id="inpColor" value="#e11d1d"></label>
+    <label class="tb-field" title="Linienstärke">
+      <select id="inpWidth">
+        <option value="1">1 pt</option><option value="2" selected>2 pt</option>
+        <option value="3">3 pt</option><option value="5">5 pt</option>
+        <option value="8">8 pt</option><option value="12">12 pt</option>
+      </select>
+    </label>
+    <label class="tb-field" title="Schriftgröße">
+      <select id="inpFontSize">
+        <option value="10">10</option><option value="12">12</option><option value="14">14</option>
+        <option value="16" selected>16</option><option value="20">20</option><option value="24">24</option>
+        <option value="32">32</option><option value="48">48</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="tb-sep"></div>
+
+  <div class="tb-group needs-doc">
+    <button id="btnUndo" class="tb-btn" title="Rückgängig (Strg+Z)">↶</button>
+    <button id="btnRedo" class="tb-btn" title="Wiederholen (Strg+Y)">↷</button>
+  </div>
+
+  <div class="tb-spacer"></div>
+
+  <div class="tb-group needs-doc" id="searchGroup">
+    <input type="text" id="inpSearch" placeholder="Suchen… (Strg+F)">
+    <span id="searchInfo"></span>
+    <button id="btnSearchPrev" class="tb-btn" title="Vorheriger Treffer">▲</button>
+    <button id="btnSearchNext" class="tb-btn" title="Nächster Treffer">▼</button>
+  </div>
+
+  <div class="tb-sep"></div>
+
+  <div class="tb-group needs-doc">
+    <button id="btnZoomOut" class="tb-btn" title="Verkleinern (Strg+-)">−</button>
+    <span id="zoomLabel" title="Zoom">125%</span>
+    <button id="btnZoomIn" class="tb-btn" title="Vergrößern (Strg++)">＋</button>
+    <button id="btnFitWidth" class="tb-btn" title="An Breite anpassen">↔</button>
+    <button id="btnFitPage" class="tb-btn" title="Ganze Seite anzeigen">⛶</button>
+  </div>
+
+  <div class="tb-group">
+    <button id="btnHelp" class="tb-btn" title="Tastenkürzel &amp; Hilfe">❔</button>
+  </div>
+</header>
+
+<div id="main">
+  <aside id="sidebar" class="needs-doc">
+    <div id="sidebarHead">Seiten <button id="btnAddBlank" class="tb-btn" title="Leere Seite am Ende einfügen">＋ Leere Seite</button></div>
+    <div id="thumbs"></div>
+  </aside>
+
+  <div id="viewerWrap">
+    <div id="viewer" tabindex="0"></div>
+    <div id="dropHint">
+      <div class="dz-card">
+        <div class="dz-icon">📄</div>
+        <h1>BESTER PDF Editor</h1>
+        <p>PDF hierher ziehen oder</p>
+        <button id="btnOpen2" class="big-btn">📂 PDF öffnen</button>
+        <p class="dz-sub">Anmerkungen · Formen · Text · Whiteout · Bilder · Seiten verwalten · Zusammenführen · Suche — alles 100&nbsp;% lokal, keine Cloud.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer id="statusbar">
+  <span id="stDoc">Keine Datei geöffnet</span>
+  <span class="st-spacer"></span>
+  <span id="stHint"></span>
+  <span class="st-spacer"></span>
+  <span id="stPage" class="needs-doc">
+    Seite <input type="number" id="inpPage" min="1" value="1"> / <span id="pageCount">0</span>
+  </span>
+</footer>
+
+<dialog id="helpDlg">
+  <h2>Tastenkürzel</h2>
+  <table>
+    <tr><td><kbd>Strg</kbd>+<kbd>O</kbd></td><td>PDF öffnen</td></tr>
+    <tr><td><kbd>Strg</kbd>+<kbd>S</kbd></td><td>Als PDF speichern</td></tr>
+    <tr><td><kbd>Strg</kbd>+<kbd>F</kbd></td><td>Suche</td></tr>
+    <tr><td><kbd>Strg</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd></td><td>Rückgängig / Wiederholen</td></tr>
+    <tr><td><kbd>Strg</kbd>+<kbd>+</kbd> / <kbd>−</kbd></td><td>Zoom</td></tr>
+    <tr><td><kbd>V P H L A R E T W</kbd></td><td>Werkzeug wählen</td></tr>
+    <tr><td><kbd>Entf</kbd></td><td>Ausgewählte Anmerkung löschen</td></tr>
+    <tr><td><kbd>Esc</kbd></td><td>Auswahl aufheben / zurück zum Auswahl-Werkzeug</td></tr>
+    <tr><td>Doppelklick auf Text</td><td>Textfeld bearbeiten</td></tr>
+  </table>
+  <form method="dialog"><button class="big-btn">Schließen</button></form>
+</dialog>
+
+<input type="file" id="fileOpen" accept="application/pdf,.pdf" hidden>
+<input type="file" id="fileMerge" accept="application/pdf,.pdf" hidden>
+<input type="file" id="fileImage" accept="image/png,image/jpeg" hidden>
+
+<script src="libs/pdf.worker.min.js"></script>
+<script src="libs/pdf.min.js"></script>
+<script src="libs/pdf-lib.min.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
