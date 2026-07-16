@@ -16,6 +16,7 @@
     <button id="btnOpen" class="tb-btn" title="PDF öffnen (Strg+O)">📂<span>Öffnen</span></button>
     <button id="btnMerge" class="tb-btn needs-doc" title="Weitere PDF anhängen (zusammenführen)">➕<span>Anhängen</span></button>
     <button id="btnSave" class="tb-btn tb-primary needs-doc" title="Als PDF speichern (Strg+S)">💾<span>Speichern</span></button>
+    <button id="btnPrint" class="tb-btn needs-doc" title="Drucken mit Anmerkungen (Strg+P)">🖨️<span>Drucken</span></button>
   </div>
 
   <div class="tb-sep"></div>
@@ -29,6 +30,7 @@
     <button class="tb-btn tool-btn" data-tool="rect" title="Rechteck (R)">▭<span>Rechteck</span></button>
     <button class="tb-btn tool-btn" data-tool="ellipse" title="Ellipse (E)">◯<span>Ellipse</span></button>
     <button class="tb-btn tool-btn" data-tool="text" title="Textfeld (T)">𝐓<span>Text</span></button>
+    <button class="tb-btn tool-btn" data-tool="note" title="Notiz anheften (N)">🗨<span>Notiz</span></button>
     <button class="tb-btn tool-btn" data-tool="whiteout" title="Abdecken / Whiteout (W)">⬜<span>Abdecken</span></button>
     <button id="btnImage" class="tb-btn" title="Bild / Stempel einfügen">🖼️<span>Bild</span></button>
   </div>
@@ -114,18 +116,29 @@
   </span>
 </footer>
 
+<div id="quickMenu" hidden>
+  <button data-act="highlight" title="Auswahl markieren (H)">🖍️</button>
+  <button data-act="underline" title="Auswahl unterstreichen">U̲</button>
+  <button data-act="strike" title="Auswahl durchstreichen">S̶</button>
+  <button data-act="copy" title="Auswahl kopieren">📋</button>
+</div>
+
 <dialog id="helpDlg">
   <h2>Tastenkürzel</h2>
   <table>
     <tr><td><kbd>Strg</kbd>+<kbd>O</kbd></td><td>PDF öffnen</td></tr>
     <tr><td><kbd>Strg</kbd>+<kbd>S</kbd></td><td>Als PDF speichern</td></tr>
     <tr><td><kbd>Strg</kbd>+<kbd>F</kbd></td><td>Suche</td></tr>
+    <tr><td><kbd>Strg</kbd>+<kbd>P</kbd></td><td>Drucken (mit Anmerkungen)</td></tr>
     <tr><td><kbd>Strg</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd></td><td>Rückgängig / Wiederholen</td></tr>
+    <tr><td><kbd>Strg</kbd>+<kbd>D</kbd></td><td>Ausgewählte Anmerkung duplizieren</td></tr>
     <tr><td><kbd>Strg</kbd>+<kbd>+</kbd> / <kbd>−</kbd></td><td>Zoom</td></tr>
-    <tr><td><kbd>V P H L A R E T W</kbd></td><td>Werkzeug wählen</td></tr>
+    <tr><td><kbd>V P H L A R E T N W</kbd></td><td>Werkzeug wählen</td></tr>
+    <tr><td>Text auswählen</td><td>Quick-Menü: Markieren, Unter-/Durchstreichen, Kopieren</td></tr>
     <tr><td><kbd>Entf</kbd></td><td>Ausgewählte Anmerkung löschen</td></tr>
+    <tr><td><kbd>F2</kbd> / Doppelklick</td><td>Textfeld oder Notiz bearbeiten</td></tr>
+    <tr><td><kbd>Pfeiltasten</kbd> (+<kbd>Shift</kbd>)</td><td>Ausgewählte Anmerkung verschieben</td></tr>
     <tr><td><kbd>Esc</kbd></td><td>Auswahl aufheben / zurück zum Auswahl-Werkzeug</td></tr>
-    <tr><td>Doppelklick auf Text</td><td>Textfeld bearbeiten</td></tr>
   </table>
   <form method="dialog"><button class="big-btn">Schließen</button></form>
 </dialog>

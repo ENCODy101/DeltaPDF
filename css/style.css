@@ -188,6 +188,16 @@ body:not(.tool-select) .annotHtml .txtAnnot { pointer-events: none; }
 .annotHtml .txtAnnot.editing { cursor: text; outline: 1px dashed var(--accent); background: rgba(59,130,246,.07); }
 .annotHtml img.imgAnnot { position: absolute; pointer-events: auto; cursor: move; }
 body:not(.tool-select) .annotHtml img.imgAnnot { pointer-events: none; }
+.annotHtml .noteAnnot {
+  position: absolute; pointer-events: auto; cursor: move;
+  width: 22px; height: 22px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 4px 4px 4px 0;
+  border: 1px solid rgba(0,0,0,.35);
+  font-size: 13px; line-height: 1;
+  box-shadow: 1px 1px 3px rgba(0,0,0,.3);
+}
+body:not(.tool-select) .annotHtml .noteAnnot { pointer-events: none; }
 
 .hitLayer { position: absolute; inset: 0; z-index: 5; touch-action: none; }
 body.tool-select .hitLayer { display: none; }
@@ -196,6 +206,37 @@ body.tool-line .hitLayer, body.tool-arrow .hitLayer,
 body.tool-rect .hitLayer, body.tool-ellipse .hitLayer,
 body.tool-whiteout .hitLayer { cursor: crosshair; }
 body.tool-text .hitLayer { cursor: text; }
+body.tool-note .hitLayer { cursor: copy; }
+
+/* ---------- Quick-Menü (Textauswahl) ---------- */
+#quickMenu {
+  position: fixed; z-index: 100;
+  display: flex; gap: 2px;
+  background: var(--bg2);
+  border: 1px solid var(--border); border-radius: 8px;
+  padding: 4px;
+  box-shadow: 0 4px 20px rgba(0,0,0,.5);
+}
+#quickMenu[hidden] { display: none; }
+#quickMenu button {
+  background: transparent; color: var(--fg);
+  border: none; border-radius: 6px;
+  font-size: 15px; padding: 4px 8px; cursor: pointer;
+}
+#quickMenu button:hover { background: var(--bg3); }
+
+/* ---------- Druck ---------- */
+#printRoot { display: none; }
+@media print {
+  body > *:not(#printRoot) { display: none !important; }
+  body { overflow: visible; display: block; background: #fff; }
+  #printRoot { display: block; }
+  #printRoot canvas {
+    display: block;
+    width: 100%;
+    page-break-after: always;
+  }
+}
 
 .selBox {
   position: absolute; z-index: 6;

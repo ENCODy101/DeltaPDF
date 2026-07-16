@@ -19,12 +19,17 @@ alle Bibliotheken liegen lokal in `libs/`.
 - Lazy Rendering — auch große Dokumente bleiben flüssig
 
 **Anmerkungen** (werden beim Speichern fest ins PDF eingebettet)
+- **Quick-Menü bei Textauswahl**: Markieren, Unterstreichen, Durchstreichen, Kopieren
 - ✏️ Freihand-Stift · 🖍️ Textmarker (transparent, Multiply-Blend)
 - Linie, Pfeil, Rechteck, Ellipse (Shift = gerade/quadratisch)
-- 𝐓 Textfelder (mehrzeilig, Umlaute, Farbe, Schriftgröße)
+- 𝐓 Textfelder (mehrzeilig, Umlaute, Farbe, Schriftgröße) — nachträglich
+  editierbar per Doppelklick oder F2
+- 🗨 **Notizen** (Sticky Notes) — beim Export echte PDF-Popup-Annotationen
+  (öffnen sich in Acrobat & Co.)
 - ⬜ Whiteout zum Abdecken von Inhalten
 - 🖼️ Bilder/Stempel (PNG/JPEG) einfügen, verschieben, skalieren
-- Auswählen, Verschieben, Größe ändern, Löschen, **Undo/Redo**
+- Auswählen, Verschieben (auch per Pfeiltasten), Größe ändern, Duplizieren
+  (Strg+D), Löschen, **Undo/Redo**
 
 **Seiten verwalten**
 - Drehen (links/rechts — Anmerkungen drehen korrekt mit)
@@ -32,19 +37,24 @@ alle Bibliotheken liegen lokal in `libs/`.
 - Einzelne Seite als PDF **extrahieren**
 - Mehrere PDFs **zusammenführen** (Anhängen-Button oder Drag & Drop)
 
-**Speichern**
+**Speichern & Drucken**
 - Export als neues PDF über pdf-lib — Seitenreihenfolge, Drehungen und alle
   Anmerkungen werden übernommen; gedrehte Seiten werden korrekt behandelt
+- 🖨️ Drucken (Strg+P) **inklusive Anmerkungen** über den Browser-Druckdialog
 
 ## Tastenkürzel
 
 | Kürzel | Funktion |
 |---|---|
-| `Strg+O` / `Strg+S` | Öffnen / Speichern |
+| `Strg+O` / `Strg+S` / `Strg+P` | Öffnen / Speichern / Drucken |
 | `Strg+F` | Suchen (Enter = weiter, Shift+Enter = zurück) |
 | `Strg+Z` / `Strg+Y` | Rückgängig / Wiederholen |
+| `Strg+D` | Ausgewählte Anmerkung duplizieren |
 | `Strg` + `+`/`−`/Mausrad | Zoom |
-| `V P H L A R E T W` | Werkzeuge |
+| `V P H L A R E T N W` | Werkzeuge |
+| Text auswählen | Quick-Menü: Markieren / Unter- / Durchstreichen / Kopieren |
+| `F2` / Doppelklick | Textfeld oder Notiz bearbeiten |
+| Pfeiltasten (+`Shift`) | Ausgewählte Anmerkung verschieben |
 | `Entf` | Ausgewählte Anmerkung löschen |
 | `Esc` | Auswahl aufheben / zurück zur Auswahl |
 

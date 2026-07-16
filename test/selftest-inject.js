@@ -44,6 +44,9 @@
     e0.annots.push({ id: "w1", type: "whiteout", x: 40, y: 400, w: 150, h: 40 });
     e0.annots.push({ id: "a1", type: "arrow", x1: 300, y1: 500, x2: 420, y2: 560, color: "#ff8800", width: 3 });
     e0.annots.push({ id: "l1", type: "line", x1: 100, y1: 600, x2: 400, y2: 600, color: "#333333", width: 2 });
+    e0.annots.push({ id: "m1", type: "textmark", mode: "highlight", rects: [{ x: 50, y: 50, w: 120, h: 14 }, { x: 50, y: 66, w: 80, h: 14 }], color: "#ffe234" });
+    e0.annots.push({ id: "m2", type: "textmark", mode: "underline", rects: [{ x: 50, y: 90, w: 120, h: 14 }], color: "#ff0000" });
+    e0.annots.push({ id: "n1", type: "note", x: 200, y: 40, text: "Eine Notiz äöü", color: "#ffd43b" });
     renderAnnots(e0);
     out("svgEls=" + e0._el.querySelectorAll("svg.annotSvg .annot-el").length);
     out("txtDivs=" + e0._el.querySelectorAll(".txtAnnot").length);
@@ -51,6 +54,16 @@
     // 5) Seite drehen (Annotations-Remap + Export auf gedrehter Seite)
     rotatePage(e0, 90);
     out("rot=" + rotTotal(e0));
+
+    // 5b) Textfeld nachträglich editieren (Fix: Doppelklick/F2)
+    const t1a = e0.annots.find((a) => a.id === "t1");
+    const tdiv = e0._el.querySelector('.txtAnnot[data-id="t1"]');
+    startEditText(e0, t1a, tdiv);
+    tdiv.innerText = "Editiert äöü\nNeu";
+    tdiv.blur();
+    await new Promise((r) => setTimeout(r, 80));
+    out("editedText=" + JSON.stringify(e0.annots.find((a) => a.id === "t1").text));
+    out("editUndoDepth=" + state.undo.length);
 
     // 6) Suche
     await doSearch("hallo");
@@ -99,6 +112,14 @@
       const redoc = await PDFLib.PDFDocument.load(buf.slice(), { ignoreEncryption: true });
       const fdict = redoc.getPage(0).node.Resources().get(PDFLib.PDFName.of("Font"));
       out("fontRes=" + (fdict ? fdict.toString().replace(/\s+/g, " ") : "none"));
+      // Notiz muss als echte PDF-Annotation ankommen
+      const annotsArr = redoc.getPage(0).node.lookup(PDFLib.PDFName.of("Annots"));
+      out("annotCount=" + (annotsArr ? annotsArr.size() : 0));
+      if (annotsArr && annotsArr.size()) {
+        const dict = annotsArr.lookup(0);
+        out("noteContents=" + dict.lookup(PDFLib.PDFName.of("Contents")).decodeText());
+        out("noteSubtype=" + dict.lookup(PDFLib.PDFName.of("Subtype")).toString());
+      }
       const re = await pdfjsLib.getDocument({ data: buf.slice() }).promise;
       out("reimportPages=" + re.numPages);
       const rp1 = await re.getPage(1);

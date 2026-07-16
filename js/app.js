@@ -416,9 +416,17 @@ function remapAnnotsForRotation(entry, oldRot, newRot) {
     } else if (a.type === "image") {
       const c = m(a.x + a.w / 2, a.y + a.h / 2); // Größe/Ausrichtung behalten, Mitte neu
       a.x = c[0] - a.w / 2; a.y = c[1] - a.h / 2;
-    } else if (a.type === "text") {
+    } else if (a.type === "text" || a.type === "note") {
       const c = m(a.x, a.y);
       a.x = c[0]; a.y = c[1];
+    } else if (a.type === "textmark") {
+      a.rects = a.rects.map((r) => {
+        const c1 = m(r.x, r.y), c2 = m(r.x + r.w, r.y + r.h);
+        return {
+          x: Math.min(c1[0], c2[0]), y: Math.min(c1[1], c2[1]),
+          w: Math.abs(c2[0] - c1[0]), h: Math.abs(c2[1] - c1[1]),
+        };
+      });
     }
   }
 }
@@ -459,6 +467,19 @@ function svgForAnnot(a) {
       return `<ellipse ${common} cx="${a.x + a.w / 2}" cy="${a.y + a.h / 2}" rx="${a.w / 2}" ry="${a.h / 2}" stroke="${esc(a.color)}" stroke-width="${a.width}"/>`;
     case "whiteout":
       return `<rect ${common} x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" fill="#ffffff" stroke="#d5d5d5" stroke-width="0.5"/>`;
+    case "textmark": {
+      let inner = "";
+      for (const r of a.rects) {
+        if (a.mode === "highlight") {
+          inner += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="${esc(a.color)}" fill-opacity="0.42"/>`;
+        } else {
+          const y = a.mode === "underline" ? r.y + r.h - 1 : r.y + r.h / 2;
+          inner += `<line x1="${r.x}" y1="${y}" x2="${r.x + r.w}" y2="${y}" stroke="${esc(a.color)}" stroke-width="${Math.max(1, r.h * 0.07)}"/>`;
+        }
+      }
+      const blend = a.mode === "highlight" ? `style="mix-blend-mode:multiply"` : "";
+      return `<g ${common} ${blend}>${inner}</g>`;
+    }
   }
   return "";
 }
@@ -500,6 +521,15 @@ function renderAnnots(entry) {
       img.style.left = a.x + "px"; img.style.top = a.y + "px";
       img.style.width = a.w + "px"; img.style.height = a.h + "px";
       html.appendChild(img);
+    } else if (a.type === "note") {
+      const d = document.createElement("div");
+      d.className = "noteAnnot";
+      d.dataset.id = a.id;
+      d.style.left = a.x + "px"; d.style.top = a.y + "px";
+      d.style.background = a.color;
+      d.textContent = "🗨";
+      d.title = a.text;
+      html.appendChild(d);
     }
   }
   renderSelBox();
@@ -519,6 +549,15 @@ function annotBBox(a) {
       return { x: Math.min(a.x1, a.x2) - pad, y: Math.min(a.y1, a.y2) - pad, w: Math.abs(a.x2 - a.x1) + 2 * pad, h: Math.abs(a.y2 - a.y1) + 2 * pad };
     }
     case "text": return { x: a.x, y: a.y, w: a._w || 40, h: a._h || a.size * 1.3 };
+    case "note": return { x: a.x, y: a.y, w: NOTE_SIZE, h: NOTE_SIZE };
+    case "textmark": {
+      const x0 = Math.min(...a.rects.map((r) => r.x)), y0 = Math.min(...a.rects.map((r) => r.y));
+      return {
+        x: x0, y: y0,
+        w: Math.max(...a.rects.map((r) => r.x + r.w)) - x0,
+        h: Math.max(...a.rects.map((r) => r.y + r.h)) - y0,
+      };
+    }
     default: return { x: a.x, y: a.y, w: a.w, h: a.h };
   }
 }
@@ -602,6 +641,7 @@ function onDragMove(e) {
   if (drag.kind === "move") {
     if (a.type === "path") a.points = o.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
     else if (a.type === "line" || a.type === "arrow") { a.x1 = o.x1 + dx; a.y1 = o.y1 + dy; a.x2 = o.x2 + dx; a.y2 = o.y2 + dy; }
+    else if (a.type === "textmark") a.rects = o.rects.map((r) => ({ x: r.x + dx, y: r.y + dy, w: r.w, h: r.h }));
     else { a.x = o.x + dx; a.y = o.y + dy; }
   } else {
     a.w = Math.max(8, o.w + dx);
@@ -615,10 +655,33 @@ function onDragEnd() {
   window.removeEventListener("pointermove", onDragMove);
   if (drag) {
     const changed = JSON.stringify(drag.a) !== JSON.stringify(drag.orig);
-    if (changed) pushUndo(drag.entry, drag.before);
-    renderAnnots(drag.entry);
+    // Nur bei echter Änderung neu aufbauen — sonst zerstört ein einfacher
+    // Klick das DOM-Element und der Doppelklick (Text editieren) geht verloren.
+    if (changed) {
+      pushUndo(drag.entry, drag.before);
+      renderAnnots(drag.entry);
+    } else {
+      renderSelBox();
+    }
   }
   drag = null;
+}
+
+/* Ausgewähltes Textfeld in den Bearbeitungsmodus versetzen (F2/Enter/Doppelklick) */
+function editSelectedText() {
+  if (!state.sel) return false;
+  const entry = pageById(state.sel.pageId);
+  if (!entry || !entry._el) return false;
+  const a = entry.annots.find((x) => x.id === state.sel.annotId);
+  if (!a) return false;
+  if (a.type === "text") {
+    const div = entry._el.querySelector(`.txtAnnot[data-id="${a.id}"]`);
+    if (div) { startEditText(entry, a, div); return true; }
+  } else if (a.type === "note") {
+    editNote(entry, a);
+    return true;
+  }
+  return false;
 }
 
 /* ------------------------ Zeichnen (Hit-Layer) --------------------------- */
@@ -627,10 +690,11 @@ function bindPageEvents(entry, el) {
   const hit = el.querySelector(".hitLayer");
   hit.addEventListener("pointerdown", (e) => onHitDown(entry, el, e));
 
-  // Auswahl-Werkzeug: Klick auf SVG-Formen
+  // Auswahl-Werkzeug: Klick auf SVG-Formen (auch Kind-Elemente von Gruppen)
   el.querySelector("svg.annotSvg").addEventListener("pointerdown", (e) => {
     if (state.tool !== "select") return;
-    const id = e.target.dataset && e.target.dataset.id;
+    const elWithId = e.target.closest && e.target.closest(".annot-el");
+    const id = elWithId && elWithId.dataset.id;
     if (!id) return;
     const a = entry.annots.find((x) => x.id === id);
     if (a) startMove(entry, a, e);
@@ -649,9 +713,10 @@ function bindPageEvents(entry, el) {
   });
   html.addEventListener("dblclick", (e) => {
     const t = e.target;
-    if (!t.classList.contains("txtAnnot")) return;
     const a = entry.annots.find((x) => x.id === t.dataset.id);
-    if (a) startEditText(entry, a, t);
+    if (!a) return;
+    if (t.classList.contains("txtAnnot")) startEditText(entry, a, t);
+    else if (t.classList.contains("noteAnnot")) editNote(entry, a);
   });
 
   // Klick auf leere Fläche: Auswahl aufheben
@@ -675,6 +740,10 @@ function onHitDown(entry, el, e) {
 
   if (tool === "text") {
     createTextAnnot(entry, p0);
+    return;
+  }
+  if (tool === "note") {
+    createNote(entry, p0);
     return;
   }
 
@@ -810,6 +879,278 @@ async function insertImage(file) {
   selectAnnot(entry, a.id);
   setStatus("Bild eingefügt — ziehen zum Verschieben, Ecke zum Skalieren.");
 }
+
+/* ------------------------------ Notizen --------------------------------- */
+
+const NOTE_SIZE = 22;
+
+function createNote(entry, p) {
+  const text = prompt("Notiztext:");
+  if (text === null || !text.trim()) return;
+  const before = deep(entry.annots);
+  const a = {
+    id: uid(), type: "note",
+    x: p.x - NOTE_SIZE / 2, y: p.y - NOTE_SIZE / 2,
+    text: text.trim(), color: "#ffd43b",
+  };
+  entry.annots.push(a);
+  pushUndo(entry, before);
+  renderAnnots(entry);
+}
+
+function editNote(entry, a) {
+  const text = prompt("Notiz bearbeiten (leer = löschen):", a.text);
+  if (text === null) return;
+  const before = deep(entry.annots);
+  if (!text.trim()) {
+    entry.annots = entry.annots.filter((x) => x.id !== a.id);
+    state.sel = null;
+  } else {
+    a.text = text.trim();
+  }
+  pushUndo(entry, before);
+  renderAnnots(entry);
+}
+
+/* ------------------- Quick-Menü bei Textauswahl ------------------------- */
+
+function getSelectionInfo() {
+  const sel = getSelection();
+  if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+  const range = sel.getRangeAt(0);
+  const c = range.commonAncestorContainer;
+  const node = c.nodeType === 1 ? c : c.parentElement;
+  if (!node || !node.closest) return null;
+  const pageEl = node.closest(".page");
+  if (!pageEl) return null; // Auswahl über mehrere Seiten: kein Menü
+  return { sel, range, pageEl };
+}
+
+/* DOM-Rechtecke der Auswahl → vp1-Koordinaten, zeilenweise zusammengefasst */
+function selectionRects(info) {
+  const pr = info.pageEl.getBoundingClientRect();
+  const s = state.scale;
+  const raw = [...info.range.getClientRects()]
+    .filter((r) => r.width > 1 && r.height > 1)
+    .map((r) => ({ x: (r.left - pr.left) / s, y: (r.top - pr.top) / s, w: r.width / s, h: r.height / s }));
+  raw.sort((a, b) => a.y - b.y || a.x - b.x);
+  const rows = [];
+  for (const r of raw) {
+    const cy = r.y + r.h / 2;
+    const row = rows.find((g) => Math.abs(g.y + g.h / 2 - cy) < Math.max(g.h, r.h) * 0.6);
+    if (row) {
+      const x2 = Math.max(row.x + row.w, r.x + r.w);
+      const y2 = Math.max(row.y + row.h, r.y + r.h);
+      row.x = Math.min(row.x, r.x); row.y = Math.min(row.y, r.y);
+      row.w = x2 - row.x; row.h = y2 - row.y;
+    } else {
+      rows.push({ ...r });
+    }
+  }
+  return rows;
+}
+
+function createTextmark(mode) {
+  const info = getSelectionInfo();
+  if (!info) return;
+  const entry = pageById(info.pageEl.dataset.id);
+  if (!entry) return;
+  const rects = selectionRects(info);
+  if (!rects.length) return;
+  const before = deep(entry.annots);
+  const a = {
+    id: uid(), type: "textmark", mode, rects,
+    color: mode === "highlight" ? "#ffe234" : state.color,
+  };
+  entry.annots.push(a);
+  pushUndo(entry, before);
+  info.sel.removeAllRanges();
+  hideQuickMenu();
+  renderAnnots(entry);
+  const names = { highlight: "markiert", underline: "unterstrichen", strike: "durchgestrichen" };
+  setStatus(`Text ${names[mode]}.`);
+}
+
+async function copySelection() {
+  const sel = getSelection();
+  const text = sel ? sel.toString() : "";
+  if (!text) return;
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) { document.execCommand("copy"); }
+  hideQuickMenu();
+  setStatus("Text kopiert.");
+}
+
+let qmTimer = null;
+function updateQuickMenu() {
+  clearTimeout(qmTimer);
+  qmTimer = setTimeout(() => {
+    const qm = $("#quickMenu");
+    const info = state.tool === "select" ? getSelectionInfo() : null;
+    if (!info) { qm.hidden = true; return; }
+    const r = info.range.getBoundingClientRect();
+    qm.hidden = false;
+    const w = qm.offsetWidth || 180;
+    qm.style.left = clamp(r.left + r.width / 2 - w / 2, 8, window.innerWidth - w - 8) + "px";
+    qm.style.top = Math.max(48, r.top - 42) + "px";
+  }, 150);
+}
+function hideQuickMenu() { clearTimeout(qmTimer); $("#quickMenu").hidden = true; }
+
+/* -------------------- Nudge & Duplizieren ------------------------------- */
+
+function offsetAnnot(a, dx, dy) {
+  if (a.type === "path") a.points = a.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+  else if (a.type === "line" || a.type === "arrow") { a.x1 += dx; a.y1 += dy; a.x2 += dx; a.y2 += dy; }
+  else if (a.type === "textmark") a.rects = a.rects.map((r) => ({ ...r, x: r.x + dx, y: r.y + dy }));
+  else { a.x += dx; a.y += dy; }
+}
+
+function nudgeSelected(dx, dy) {
+  if (!state.sel) return;
+  const entry = pageById(state.sel.pageId);
+  const a = entry && entry.annots.find((x) => x.id === state.sel.annotId);
+  if (!a) return;
+  const before = deep(entry.annots);
+  offsetAnnot(a, dx, dy);
+  // Aufeinanderfolgende Nudges zu einem Undo-Schritt zusammenfassen
+  const last = state.undo[state.undo.length - 1];
+  const now = Date.now();
+  if (last && last._nudge === a.id && now - last._t < 1500) {
+    last.after = deep(entry.annots); last._t = now;
+  } else {
+    pushUndo(entry, before);
+    const op = state.undo[state.undo.length - 1];
+    op._nudge = a.id; op._t = now;
+  }
+  renderAnnots(entry);
+}
+
+function duplicateSelected() {
+  if (!state.sel) return;
+  const entry = pageById(state.sel.pageId);
+  const a = entry && entry.annots.find((x) => x.id === state.sel.annotId);
+  if (!a) return;
+  const before = deep(entry.annots);
+  const copy = deep(a);
+  copy.id = uid();
+  offsetAnnot(copy, 14, 14);
+  entry.annots.push(copy);
+  pushUndo(entry, before);
+  renderAnnots(entry);
+  selectAnnot(entry, copy.id);
+}
+
+/* ------------------------------ Drucken --------------------------------- */
+
+function imageElFor(imgId) {
+  const info = state.images[imgId];
+  if (!info) return Promise.resolve(null);
+  if (info._imgEl) return Promise.resolve(info._imgEl);
+  return new Promise((res) => {
+    const im = new Image();
+    im.onload = () => { info._imgEl = im; res(im); };
+    im.onerror = () => res(null);
+    im.src = info.url;
+  });
+}
+
+/* Anmerkungen einer Seite direkt aufs Druck-Canvas zeichnen (vp1-Koordinaten × s) */
+async function drawAnnotsToCanvas(entry, ctx, s) {
+  for (const a of entry.annots) {
+    ctx.save();
+    if (a.type === "path" && a.points.length > 1) {
+      ctx.strokeStyle = a.color; ctx.lineWidth = a.width * s;
+      ctx.lineCap = "round"; ctx.lineJoin = "round";
+      ctx.globalAlpha = a.opacity ?? 1;
+      if (a.blend) ctx.globalCompositeOperation = "multiply";
+      ctx.beginPath();
+      ctx.moveTo(a.points[0].x * s, a.points[0].y * s);
+      for (const p of a.points.slice(1)) ctx.lineTo(p.x * s, p.y * s);
+      ctx.stroke();
+    } else if (a.type === "line" || a.type === "arrow") {
+      ctx.strokeStyle = a.color; ctx.lineWidth = a.width * s; ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(a.x1 * s, a.y1 * s); ctx.lineTo(a.x2 * s, a.y2 * s);
+      if (a.type === "arrow") {
+        const h = arrowHead(a);
+        ctx.moveTo(h[0].x * s, h[0].y * s); ctx.lineTo(a.x2 * s, a.y2 * s); ctx.lineTo(h[1].x * s, h[1].y * s);
+      }
+      ctx.stroke();
+    } else if (a.type === "rect") {
+      ctx.strokeStyle = a.color; ctx.lineWidth = a.width * s;
+      ctx.strokeRect(a.x * s, a.y * s, a.w * s, a.h * s);
+    } else if (a.type === "whiteout") {
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(a.x * s, a.y * s, a.w * s, a.h * s);
+    } else if (a.type === "ellipse") {
+      ctx.strokeStyle = a.color; ctx.lineWidth = a.width * s;
+      ctx.beginPath();
+      ctx.ellipse((a.x + a.w / 2) * s, (a.y + a.h / 2) * s, a.w / 2 * s, a.h / 2 * s, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (a.type === "textmark") {
+      for (const r of a.rects) {
+        if (a.mode === "highlight") {
+          ctx.globalAlpha = 0.42; ctx.globalCompositeOperation = "multiply";
+          ctx.fillStyle = a.color;
+          ctx.fillRect(r.x * s, r.y * s, r.w * s, r.h * s);
+        } else {
+          ctx.strokeStyle = a.color; ctx.lineWidth = Math.max(1, r.h * 0.07) * s;
+          const y = a.mode === "underline" ? r.y + r.h - 1 : r.y + r.h / 2;
+          ctx.beginPath(); ctx.moveTo(r.x * s, y * s); ctx.lineTo((r.x + r.w) * s, y * s); ctx.stroke();
+        }
+      }
+    } else if (a.type === "text" && a.text.trim()) {
+      ctx.fillStyle = a.color;
+      ctx.font = `${a.size * s}px Helvetica, Arial, sans-serif`;
+      ctx.textBaseline = "alphabetic";
+      const lines = a.text.split("\n");
+      for (let i = 0; i < lines.length; i++) {
+        ctx.fillText(lines[i], a.x * s, (a.y + a.size * 0.93 + i * a.size * 1.25) * s);
+      }
+    } else if (a.type === "image") {
+      const im = await imageElFor(a.imgId);
+      if (im) ctx.drawImage(im, a.x * s, a.y * s, a.w * s, a.h * s);
+    } else if (a.type === "note") {
+      ctx.font = `${NOTE_SIZE * s * 0.9}px sans-serif`;
+      ctx.textBaseline = "top";
+      ctx.fillText("🗨", a.x * s, a.y * s);
+    }
+    ctx.restore();
+  }
+}
+
+async function printDoc() {
+  if (!state.pages.length) return;
+  if (state.pages.length > 80 && !confirm(`${state.pages.length} Seiten drucken? Das kann etwas dauern.`)) return;
+  setStatus("Bereite Druck vor …");
+  let root = $("#printRoot");
+  if (root) root.remove();
+  root = document.createElement("div");
+  root.id = "printRoot";
+  document.body.appendChild(root);
+  try {
+    for (const entry of state.pages) {
+      const s = 2; // ~144 dpi
+      const vp = entry.pdfPage.getViewport({ scale: s, rotation: rotTotal(entry) });
+      const canvas = document.createElement("canvas");
+      canvas.width = vp.width; canvas.height = vp.height;
+      const ctx = canvas.getContext("2d", { alpha: false });
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await entry.pdfPage.render({ canvasContext: ctx, viewport: vp }).promise;
+      await drawAnnotsToCanvas(entry, ctx, s);
+      root.appendChild(canvas);
+    }
+    setStatus("Druckdialog geöffnet.");
+    window.print();
+  } catch (err) {
+    alert("Drucken fehlgeschlagen:\n" + err.message);
+  }
+}
+window.addEventListener("afterprint", () => {
+  const root = $("#printRoot");
+  if (root) root.remove();
+});
 
 /* --------------------------- Undo / Redo -------------------------------- */
 
@@ -1008,6 +1349,37 @@ async function exportPdf(entries, filename) {
               color: hexToRgb(a.color), rotate: degrees(rot),
             });
           }
+        } else if (a.type === "textmark") {
+          for (const r of a.rects) {
+            if (a.mode === "highlight") {
+              const d = `M${sv(r.x, r.y)} L${sv(r.x + r.w, r.y)} L${sv(r.x + r.w, r.y + r.h)} L${sv(r.x, r.y + r.h)} Z`;
+              page.drawSvgPath(d, { ...svgOpts, color: hexToRgb(a.color), opacity: 0.42, blendMode: BlendMode.Multiply });
+            } else {
+              const y = a.mode === "underline" ? r.y + r.h - 1 : r.y + r.h / 2;
+              page.drawSvgPath(`M${sv(r.x, y)} L${sv(r.x + r.w, y)}`, {
+                ...svgOpts, borderColor: hexToRgb(a.color), borderWidth: Math.max(1, r.h * 0.07),
+              });
+            }
+          }
+        } else if (a.type === "note") {
+          // Echte PDF-Notiz-Annotation (öffnet als Popup in Acrobat & Co.)
+          const [x1, y1] = toPdf(a.x, a.y + NOTE_SIZE);
+          const [x2, y2] = toPdf(a.x + NOTE_SIZE, a.y);
+          const n = parseInt(a.color.slice(1), 16);
+          const annotDict = out.context.obj({
+            Type: "Annot", Subtype: "Text",
+            Rect: [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)],
+            Contents: PDFLib.PDFHexString.fromText(a.text || ""),
+            T: PDFLib.PDFHexString.fromText("Notiz"),
+            Name: "Comment",
+            C: [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255],
+            M: PDFLib.PDFString.fromDate(new Date()),
+            F: 4,
+          });
+          const ref = out.context.register(annotDict);
+          const existing = page.node.lookup(PDFLib.PDFName.of("Annots"));
+          if (existing) existing.push(ref);
+          else page.node.set(PDFLib.PDFName.of("Annots"), out.context.obj([ref]));
         } else if (a.type === "image") {
           const info = state.images[a.imgId];
           if (!info) continue;
@@ -1059,6 +1431,7 @@ const TOOL_HINTS = {
   ellipse: "Ellipse aufziehen · Shift: Kreis",
   text: "Auf die Seite klicken und Text tippen",
   whiteout: "Bereich aufziehen, der weiß abgedeckt wird",
+  note: "Auf die Seite klicken, um eine Notiz anzuheften (Doppelklick: bearbeiten)",
 };
 
 function setTool(tool) {
@@ -1158,7 +1531,9 @@ function wireEvents() {
       const k = e.key.toLowerCase();
       if (k === "o") { e.preventDefault(); $("#fileOpen").click(); }
       else if (k === "s") { e.preventDefault(); saveAll(); }
+      else if (k === "p") { e.preventDefault(); printDoc(); }
       else if (k === "f") { e.preventDefault(); $("#inpSearch").focus(); $("#inpSearch").select(); }
+      else if (k === "d" && !typing && state.sel) { e.preventDefault(); duplicateSelected(); }
       else if (k === "z" && !typing) { e.preventDefault(); doUndo(); }
       else if (k === "y" && !typing) { e.preventDefault(); doRedo(); }
       else if (k === "+" || k === "=") { e.preventDefault(); zoomStep(1); }
@@ -1167,10 +1542,19 @@ function wireEvents() {
     }
     if (typing) return;
 
-    const toolKeys = { v: "select", p: "pen", h: "highlight", l: "line", a: "arrow", r: "rect", e: "ellipse", t: "text", w: "whiteout" };
+    const toolKeys = { v: "select", p: "pen", h: "highlight", l: "line", a: "arrow", r: "rect", e: "ellipse", t: "text", w: "whiteout", n: "note" };
     const k = e.key.toLowerCase();
+    // H mit aktiver Textauswahl = Auswahl markieren statt Werkzeugwechsel
+    if (k === "h" && getSelectionInfo()) { e.preventDefault(); createTextmark("highlight"); return; }
     if (toolKeys[k] && state.pages.length) { setTool(toolKeys[k]); return; }
     if (e.key === "Delete" || e.key === "Backspace") { if (state.sel) { e.preventDefault(); deleteSelected(); } }
+    if (e.key === "F2" || e.key === "Enter") { if (editSelectedText()) e.preventDefault(); }
+    if (state.sel && e.key.startsWith("Arrow")) {
+      e.preventDefault();
+      const step = e.shiftKey ? 10 : 1;
+      const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+      if (d) nudgeSelected(d[0], d[1]);
+    }
     if (e.key === "Escape") {
       if (state.sel) selectAnnot({ id: null }, null);
       else setTool("select");
@@ -1182,6 +1566,19 @@ function wireEvents() {
   });
 
   window.addEventListener("resize", () => renderSelBox());
+
+  // Quick-Menü bei Textauswahl
+  document.addEventListener("selectionchange", updateQuickMenu);
+  viewer.addEventListener("scroll", hideQuickMenu);
+  const qm = $("#quickMenu");
+  qm.addEventListener("pointerdown", (e) => e.preventDefault()); // Auswahl nicht verlieren
+  qm.addEventListener("click", (e) => {
+    const act = e.target.closest("button") && e.target.closest("button").dataset.act;
+    if (act === "copy") copySelection();
+    else if (act) createTextmark(act);
+  });
+
+  $("#btnPrint").addEventListener("click", printDoc);
 }
 
 /* Farbe/Stärke/Größe auf ausgewählte Anmerkung anwenden */
