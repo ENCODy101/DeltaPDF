@@ -1898,11 +1898,15 @@ async function exportPdf(entries, filename) {
 }
 
 async function saveAll() {
-  if (!state.pages.length) return;
+  if (!state.pages.length) return false;
   const base = state.docName.replace(/\.pdf$/i, "");
   const ok = await exportPdf(state.pages, base + "_bearbeitet.pdf");
   if (ok) state.dirty = false;
+  return ok;
 }
+
+/* Für den Electron-Hauptprozess (Schließen-Dialog) */
+Object.defineProperty(window, "__isDirty", { get: () => state.dirty });
 
 /* ------------------------------ Werkzeuge ------------------------------- */
 
@@ -2054,9 +2058,14 @@ function wireEvents() {
     }
   });
 
-  window.addEventListener("beforeunload", (e) => {
-    if (state.dirty) { e.preventDefault(); e.returnValue = ""; }
-  });
+  // Warnung bei ungespeicherten Änderungen: nur im Browser über beforeunload —
+  // in Electron würde preventDefault das Schließen stumm blockieren; dort
+  // übernimmt der Hauptprozess das mit einem nativen Dialog (win.on close).
+  if (!window.electronAPI) {
+    window.addEventListener("beforeunload", (e) => {
+      if (state.dirty) { e.preventDefault(); e.returnValue = ""; }
+    });
+  }
 
   window.addEventListener("resize", () => renderSelBox());
 

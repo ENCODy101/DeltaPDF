@@ -27,6 +27,34 @@ function createWindow(pdfPath) {
   win.pdfPath = pdfPath || null;
   win.loadFile(path.join(__dirname, "..", "index.html"));
 
+  // Schließen mit ungespeicherten Änderungen: nativer Dialog statt
+  // (in Electron stumm blockierendem) beforeunload
+  win.on("close", (e) => {
+    if (win.__forceClose || SMOKETEST) return;
+    e.preventDefault();
+    (async () => {
+      let dirty = false;
+      try { dirty = await win.webContents.executeJavaScript("!!window.__isDirty", true); } catch (err) { }
+      if (!dirty) { win.__forceClose = true; win.close(); return; }
+      const r = await dialog.showMessageBox(win, {
+        type: "warning",
+        title: "Ungespeicherte Änderungen",
+        message: "Das Dokument hat ungespeicherte Änderungen.",
+        detail: "Vor dem Schließen speichern?",
+        buttons: ["Speichern", "Nicht speichern", "Abbrechen"],
+        defaultId: 0, cancelId: 2, noLink: true,
+      });
+      if (r.response === 0) {
+        let ok = false;
+        try { ok = await win.webContents.executeJavaScript("saveAll()", true); } catch (err) { }
+        if (ok) { win.__forceClose = true; win.close(); }
+      } else if (r.response === 1) {
+        win.__forceClose = true;
+        win.close();
+      }
+    })();
+  });
+
   if (SMOKETEST) {
     win.webContents.on("did-finish-load", async () => {
       try {
@@ -41,6 +69,8 @@ function createWindow(pdfPath) {
             "pages=" + document.getElementById("pageCount").textContent,
             "doc=" + document.getElementById("stDoc").textContent,
             "tools=" + document.querySelectorAll(".tool-btn").length,
+            "dirty=" + window.__isDirty,
+            "saveFn=" + (typeof saveAll),
           ].join(" | ");
         })()`);
         console.log("SMOKETEST| " + result);
