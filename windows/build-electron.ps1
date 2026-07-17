@@ -32,6 +32,25 @@ foreach ($d in "css", "js", "libs", "electron") {
 
 Rename-Item "$dist\electron.exe" "BESTER-PDF-Editor.exe"
 
+# Exe-Metadaten setzen (Name in "Öffnen mit", Explorer-Eigenschaften, Icon)
+$rcedit = Join-Path $root "tools\rcedit-x64.exe"
+if (-not (Test-Path $rcedit)) {
+  Write-Host "Lade rcedit herunter ..."
+  $ProgressPreference = "SilentlyContinue"
+  Invoke-WebRequest -Uri "https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe" -OutFile $rcedit
+}
+$exe = "$dist\BESTER-PDF-Editor.exe"
+& $rcedit $exe `
+  --set-version-string "FileDescription" "BESTER PDF Editor" `
+  --set-version-string "ProductName" "BESTER PDF Editor" `
+  --set-version-string "CompanyName" "Hannes Schnell" `
+  --set-version-string "LegalCopyright" "(c) Hannes Schnell" `
+  --set-version-string "OriginalFilename" "BESTER-PDF-Editor.exe" `
+  --set-file-version "1.0.0" `
+  --set-product-version "1.0.0" `
+  --set-icon (Join-Path $root "electron\icon.ico")
+if ($LASTEXITCODE -ne 0) { throw "rcedit fehlgeschlagen" }
+
 Write-Host ""
 Write-Host "Fertig: $dist\BESTER-PDF-Editor.exe" -ForegroundColor Green
 Write-Host "Dateizuordnung aktualisieren: windows\install-standardapp.ps1 erneut ausfuehren."

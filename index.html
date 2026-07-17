@@ -5,34 +5,37 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>BESTER PDF Editor</title>
 <link rel="stylesheet" href="css/style.css">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📄</text></svg>">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='1' y='1' width='22' height='22' rx='5.5' fill='%232563eb'/%3E%3Crect x='7' y='4' width='10' height='16' rx='1.4' fill='%23fff'/%3E%3Cpath d='M13.6 4 17 7.4h-3.4z' fill='%23bfdbfe'/%3E%3Crect x='5.5' y='13' width='13' height='5.4' rx='1.6' fill='%23dc2626'/%3E%3C/svg%3E">
 </head>
 <body>
 
 <header id="toolbar">
-  <div class="tb-group tb-brand" title="BESTER PDF Editor">📄<span class="brand-text">BESTER<b>PDF</b></span></div>
+  <div class="tb-group tb-brand" title="BESTER PDF Editor">
+    <svg class="brand-logo" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="5.5" fill="#2563eb"/><rect x="7" y="4" width="10" height="16" rx="1.4" fill="#fff"/><path d="M13.6 4 17 7.4h-3.4z" fill="#bfdbfe"/><rect x="5.5" y="13" width="13" height="5.4" rx="1.6" fill="#dc2626"/><text x="12" y="17.2" font-size="4.6" font-weight="bold" font-family="Segoe UI, Arial, sans-serif" fill="#fff" text-anchor="middle">PDF</text></svg>
+    <span class="brand-text">BESTER<b>PDF</b></span>
+  </div>
 
   <div class="tb-group">
-    <button id="btnOpen" class="tb-btn" title="PDF öffnen (Strg+O)">📂<span>Öffnen</span></button>
-    <button id="btnMerge" class="tb-btn needs-doc" title="Weitere PDF anhängen (zusammenführen)">➕<span>Anhängen</span></button>
-    <button id="btnSave" class="tb-btn tb-primary needs-doc" title="Als PDF speichern (Strg+S)">💾<span>Speichern</span></button>
-    <button id="btnPrint" class="tb-btn needs-doc" title="Drucken mit Anmerkungen (Strg+P)">🖨️<span>Drucken</span></button>
+    <button id="btnOpen" class="tb-btn" title="PDF öffnen (Strg+O)"><i class="ic" data-icon="folder"></i><span>Öffnen</span></button>
+    <button id="btnMerge" class="tb-btn needs-doc" title="Weitere PDF anhängen (zusammenführen)"><i class="ic" data-icon="file-plus"></i><span>Anhängen</span></button>
+    <button id="btnSave" class="tb-btn tb-primary needs-doc" title="Als PDF speichern (Strg+S)"><i class="ic" data-icon="save"></i><span>Speichern</span></button>
+    <button id="btnPrint" class="tb-btn needs-doc" title="Drucken mit Anmerkungen (Strg+P)"><i class="ic" data-icon="printer"></i><span>Drucken</span></button>
   </div>
 
   <div class="tb-sep"></div>
 
   <div class="tb-group tb-tools needs-doc">
-    <button class="tb-btn tool-btn active" data-tool="select" title="Auswählen / Verschieben (V)">🖱️<span>Auswahl</span></button>
-    <button class="tb-btn tool-btn" data-tool="pen" title="Freihand-Stift (P)">✏️<span>Stift</span></button>
-    <button class="tb-btn tool-btn" data-tool="highlight" title="Textmarker (H)">🖍️<span>Marker</span></button>
-    <button class="tb-btn tool-btn" data-tool="line" title="Linie (L)">╱<span>Linie</span></button>
-    <button class="tb-btn tool-btn" data-tool="arrow" title="Pfeil (A)">➔<span>Pfeil</span></button>
-    <button class="tb-btn tool-btn" data-tool="rect" title="Rechteck (R)">▭<span>Rechteck</span></button>
-    <button class="tb-btn tool-btn" data-tool="ellipse" title="Ellipse (E)">◯<span>Ellipse</span></button>
-    <button class="tb-btn tool-btn" data-tool="text" title="Textfeld (T)">𝐓<span>Text</span></button>
-    <button class="tb-btn tool-btn" data-tool="note" title="Notiz anheften (N)">🗨<span>Notiz</span></button>
-    <button class="tb-btn tool-btn" data-tool="whiteout" title="Abdecken / Whiteout (W)">⬜<span>Abdecken</span></button>
-    <button id="btnImage" class="tb-btn" title="Bild / Stempel einfügen">🖼️<span>Bild</span></button>
+    <button class="tb-btn tool-btn active" data-tool="select" title="Auswählen / Verschieben (V)"><i class="ic" data-icon="cursor"></i><span>Auswahl</span></button>
+    <button class="tb-btn tool-btn" data-tool="pen" title="Freihand-Stift (P)"><i class="ic" data-icon="pencil"></i><span>Stift</span></button>
+    <button class="tb-btn tool-btn" data-tool="highlight" title="Textmarker (H)"><i class="ic" data-icon="highlighter"></i><span>Marker</span></button>
+    <button class="tb-btn tool-btn" data-tool="line" title="Linie (L)"><i class="ic" data-icon="line"></i><span>Linie</span></button>
+    <button class="tb-btn tool-btn" data-tool="arrow" title="Pfeil (A)"><i class="ic" data-icon="arrow"></i><span>Pfeil</span></button>
+    <button class="tb-btn tool-btn" data-tool="rect" title="Rechteck (R)"><i class="ic" data-icon="rect"></i><span>Rechteck</span></button>
+    <button class="tb-btn tool-btn" data-tool="ellipse" title="Ellipse (E)"><i class="ic" data-icon="ellipse"></i><span>Ellipse</span></button>
+    <button class="tb-btn tool-btn" data-tool="text" title="Textfeld (T)"><i class="ic" data-icon="text"></i><span>Text</span></button>
+    <button class="tb-btn tool-btn" data-tool="note" title="Notiz anheften (N)"><i class="ic" data-icon="note"></i><span>Notiz</span></button>
+    <button class="tb-btn tool-btn" data-tool="whiteout" title="Abdecken / Whiteout (W)"><i class="ic" data-icon="whiteout"></i><span>Abdecken</span></button>
+    <button id="btnImage" class="tb-btn" title="Bild / Stempel einfügen"><i class="ic" data-icon="image"></i><span>Bild</span></button>
   </div>
 
   <div class="tb-sep"></div>
@@ -58,8 +61,8 @@
   <div class="tb-sep"></div>
 
   <div class="tb-group needs-doc">
-    <button id="btnUndo" class="tb-btn" title="Rückgängig (Strg+Z)">↶</button>
-    <button id="btnRedo" class="tb-btn" title="Wiederholen (Strg+Y)">↷</button>
+    <button id="btnUndo" class="tb-btn" title="Rückgängig (Strg+Z)"><i class="ic" data-icon="undo"></i></button>
+    <button id="btnRedo" class="tb-btn" title="Wiederholen (Strg+Y)"><i class="ic" data-icon="redo"></i></button>
   </div>
 
   <div class="tb-spacer"></div>
@@ -67,35 +70,35 @@
   <div class="tb-group needs-doc" id="searchGroup">
     <input type="text" id="inpSearch" placeholder="Suchen… (Strg+F)">
     <span id="searchInfo"></span>
-    <button id="btnSearchPrev" class="tb-btn" title="Vorheriger Treffer">▲</button>
-    <button id="btnSearchNext" class="tb-btn" title="Nächster Treffer">▼</button>
+    <button id="btnSearchPrev" class="tb-btn" title="Vorheriger Treffer"><i class="ic" data-icon="chev-up"></i></button>
+    <button id="btnSearchNext" class="tb-btn" title="Nächster Treffer"><i class="ic" data-icon="chev-down"></i></button>
   </div>
 
   <div class="tb-sep"></div>
 
   <div class="tb-group needs-doc">
-    <button id="btnNavBack" class="tb-btn" title="Zurück zur vorherigen Ansicht (Alt+←)" disabled>⬅</button>
-    <button id="btnNavFwd" class="tb-btn" title="Vor (Alt+→)" disabled>➡</button>
+    <button id="btnNavBack" class="tb-btn" title="Zurück zur vorherigen Ansicht (Alt+←)" disabled><i class="ic" data-icon="nav-back"></i></button>
+    <button id="btnNavFwd" class="tb-btn" title="Vor (Alt+→)" disabled><i class="ic" data-icon="nav-fwd"></i></button>
   </div>
 
   <div class="tb-sep"></div>
 
   <div class="tb-group needs-doc">
-    <button id="btnZoomOut" class="tb-btn" title="Verkleinern (Strg+-)">−</button>
+    <button id="btnZoomOut" class="tb-btn" title="Verkleinern (Strg+-)"><i class="ic" data-icon="zoom-out"></i></button>
     <span id="zoomLabel" title="Zoom">125%</span>
-    <button id="btnZoomIn" class="tb-btn" title="Vergrößern (Strg++)">＋</button>
-    <button id="btnFitWidth" class="tb-btn" title="An Breite anpassen">↔</button>
-    <button id="btnFitPage" class="tb-btn" title="Ganze Seite anzeigen">⛶</button>
+    <button id="btnZoomIn" class="tb-btn" title="Vergrößern (Strg++)"><i class="ic" data-icon="zoom-in"></i></button>
+    <button id="btnFitWidth" class="tb-btn" title="An Breite anpassen"><i class="ic" data-icon="fit-width"></i></button>
+    <button id="btnFitPage" class="tb-btn" title="Ganze Seite anzeigen"><i class="ic" data-icon="fit-page"></i></button>
   </div>
 
   <div class="tb-group">
-    <button id="btnHelp" class="tb-btn" title="Tastenkürzel &amp; Hilfe">❔</button>
+    <button id="btnHelp" class="tb-btn" title="Tastenkürzel &amp; Hilfe"><i class="ic" data-icon="help"></i></button>
   </div>
 </header>
 
 <div id="main">
   <aside id="sidebar" class="needs-doc">
-    <div id="sidebarHead">Seiten <button id="btnAddBlank" class="tb-btn" title="Leere Seite am Ende einfügen">＋ Leere Seite</button></div>
+    <div id="sidebarHead">Seiten <button id="btnAddBlank" class="tb-btn" title="Leere Seite am Ende einfügen"><i class="ic ic-s" data-icon="plus"></i>Leere Seite</button></div>
     <div id="thumbs"></div>
   </aside>
 
@@ -103,11 +106,11 @@
     <div id="viewer" tabindex="0"></div>
     <div id="dropHint">
       <div class="dz-card">
-        <div class="dz-icon">📄</div>
+        <svg class="dz-logo" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="5.5" fill="#2563eb"/><rect x="7" y="4" width="10" height="16" rx="1.4" fill="#fff"/><path d="M13.6 4 17 7.4h-3.4z" fill="#bfdbfe"/><rect x="5.5" y="13" width="13" height="5.4" rx="1.6" fill="#dc2626"/><text x="12" y="17.2" font-size="4.6" font-weight="bold" font-family="Segoe UI, Arial, sans-serif" fill="#fff" text-anchor="middle">PDF</text></svg>
         <h1>BESTER PDF Editor</h1>
-        <p>PDF hierher ziehen oder</p>
-        <button id="btnOpen2" class="big-btn">📂 PDF öffnen</button>
-        <p class="dz-sub">Anmerkungen · Formen · Text · Whiteout · Bilder · Seiten verwalten · Zusammenführen · Suche — alles 100&nbsp;% lokal, keine Cloud.</p>
+        <p>PDF-Datei hierher ziehen — oder</p>
+        <button id="btnOpen2" class="big-btn">PDF öffnen</button>
+        <p class="dz-sub">Anmerkungen · Textfelder · Notizen · Whiteout · Bilder · Seiten verwalten · Zusammenführen · Volltextsuche · Querverweise mit Rücksprung · Drucken — vollständig lokal, keine Cloud.</p>
       </div>
     </div>
   </div>
@@ -124,10 +127,10 @@
 </footer>
 
 <div id="quickMenu" hidden>
-  <button data-act="highlight" title="Auswahl markieren (H)">🖍️</button>
-  <button data-act="underline" title="Auswahl unterstreichen">U̲</button>
-  <button data-act="strike" title="Auswahl durchstreichen">S̶</button>
-  <button data-act="copy" title="Auswahl kopieren">📋</button>
+  <button data-act="highlight" title="Auswahl markieren (H)"><i class="ic" data-icon="highlighter"></i></button>
+  <button data-act="underline" title="Auswahl unterstreichen"><i class="ic" data-icon="underline"></i></button>
+  <button data-act="strike" title="Auswahl durchstreichen"><i class="ic" data-icon="strike"></i></button>
+  <button data-act="copy" title="Auswahl kopieren"><i class="ic" data-icon="copy"></i></button>
 </div>
 
 <dialog id="helpDlg">

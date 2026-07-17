@@ -43,14 +43,21 @@ body {
 
 .tb-btn {
   display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 1px;
-  min-width: 34px; padding: 4px 7px;
+  gap: 2px;
+  min-width: 34px; padding: 5px 7px;
   background: transparent; color: var(--fg);
   border: 1px solid transparent; border-radius: 6px;
   font-size: 15px; line-height: 1.15;
   cursor: pointer;
 }
 .tb-btn span { font-size: 10px; color: var(--fg-dim); }
+
+/* SVG-Icons */
+.ic { display: block; width: 17px; height: 17px; }
+.ic svg { display: block; width: 100%; height: 100%; }
+.ic-s { width: 12px; height: 12px; display: inline-block; vertical-align: -2px; margin-right: 4px; }
+.brand-logo { width: 24px; height: 24px; }
+.dz-logo { width: 72px; height: 72px; }
 .tb-btn:hover { background: var(--bg3); border-color: var(--border); }
 .tb-btn.active { background: #1d3a6b; border-color: var(--accent); }
 .tb-btn.active span { color: var(--fg); }
@@ -110,8 +117,10 @@ body:not(.has-doc) .needs-doc { display: none !important; }
 .thumb:hover .t-bar { opacity: 1; }
 .t-bar button {
   background: var(--bg3); color: var(--fg); border: 1px solid var(--border);
-  border-radius: 4px; font-size: 11px; padding: 2px 5px; cursor: pointer;
+  border-radius: 4px; padding: 3px 4px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
 }
+.t-bar button svg { width: 12px; height: 12px; display: block; pointer-events: none; }
 .t-bar button:hover { background: #3d4550; }
 .t-bar button.t-del:hover { background: var(--danger); }
 
@@ -227,9 +236,10 @@ body:not(.tool-select) .annotHtml img.imgAnnot { pointer-events: none; }
   display: flex; align-items: center; justify-content: center;
   border-radius: 4px 4px 4px 0;
   border: 1px solid rgba(0,0,0,.35);
-  font-size: 13px; line-height: 1;
+  color: #5b4300;
   box-shadow: 1px 1px 3px rgba(0,0,0,.3);
 }
+.annotHtml .noteAnnot svg { width: 13px; height: 13px; pointer-events: none; }
 body:not(.tool-select) .annotHtml .noteAnnot { pointer-events: none; }
 
 .hitLayer { position: absolute; inset: 0; z-index: 6; touch-action: none; }
@@ -254,8 +264,10 @@ body.tool-note .hitLayer { cursor: copy; }
 #quickMenu button {
   background: transparent; color: var(--fg);
   border: none; border-radius: 6px;
-  font-size: 15px; padding: 4px 8px; cursor: pointer;
+  padding: 5px 8px; cursor: pointer;
+  display: inline-flex; align-items: center;
 }
+#quickMenu button .ic { width: 16px; height: 16px; pointer-events: none; }
 #quickMenu button:hover { background: var(--bg3); }
 
 /* ---------- Druck ---------- */

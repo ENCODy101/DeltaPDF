@@ -41,6 +41,54 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const viewer = $("#viewer");
 const thumbsEl = $("#thumbs");
 
+/* --------------------------- Icon-Set (SVG) ----------------------------- */
+
+const ICONS = {
+  folder: '<path d="M3 8a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  "file-plus": '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 12v6M9 15h6"/>',
+  save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/>',
+  printer: '<path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/>',
+  cursor: '<path d="m5 3 15 7-6.7 2.3L11 19z"/>',
+  pencil: '<path d="M17.3 3.3a2.4 2.4 0 1 1 3.4 3.4L8 19.4 3 21l1.6-5z"/>',
+  highlighter: '<path d="m15 4 5 5-9.5 9.5H6V14z"/><path d="M3 21h18"/>',
+  line: '<path d="M5 19 19 5"/>',
+  arrow: '<path d="M5 19 19 5"/><path d="M11 5h8v8"/>',
+  rect: '<rect x="4" y="6" width="16" height="12" rx="1.5"/>',
+  ellipse: '<ellipse cx="12" cy="12" rx="8.5" ry="6"/>',
+  text: '<path d="M5 7V5h14v2"/><path d="M12 5v14"/><path d="M9 19h6"/>',
+  note: '<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  whiteout: '<path d="M4 5h16M4 9h10"/><rect x="9" y="12" width="12" height="8" rx="1.5" fill="currentColor" opacity="0.85"/>',
+  image: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="m21 15-4.5-4.5L7 19"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v4"/>',
+  redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0-6 6v4"/>',
+  "nav-back": '<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>',
+  "nav-fwd": '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  "zoom-in": '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6M8 11h6"/>',
+  "zoom-out": '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/><path d="M8 11h6"/>',
+  "fit-width": '<path d="m7 8-4 4 4 4"/><path d="m17 8 4 4-4 4"/><path d="M3 12h18"/>',
+  "fit-page": '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.3 9.2a2.8 2.8 0 1 1 4.2 2.4c-.9.5-1.5 1.1-1.5 2.1"/><path d="M12 17h.01"/>',
+  "chev-up": '<path d="m6 15 6-6 6 6"/>',
+  "chev-down": '<path d="m6 9 6 6 6-6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  "rot-l": '<path d="M2.5 4v5.5H8"/><path d="M4 14.5A8 8 0 1 0 5.8 6L2.5 9.5"/>',
+  "rot-r": '<path d="M21.5 4v5.5H16"/><path d="M20 14.5A8 8 0 1 1 18.2 6L21.5 9.5"/>',
+  up: '<path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>',
+  down: '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
+  extract: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m6 6 1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14"/><path d="M10 11v6M14 11v6"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+  underline: '<path d="M6 4v6a6 6 0 0 0 12 0V4"/><path d="M4 20h16"/>',
+  strike: '<path d="M16.5 7A4.5 4.5 0 0 0 12 4.5c-2.5 0-4.5 1.4-4.5 3.4 0 1 .4 1.7 1.2 2.3"/><path d="M8 16.6c.7 1.7 2.3 2.9 4.3 2.9 2.5 0 4.2-1.4 4.2-3.4 0-.8-.3-1.5-.8-2"/><path d="M4 12h16"/>',
+};
+
+function icon(name) {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ""}</svg>`;
+}
+
+/* Statische [data-icon]-Platzhalter im HTML mit SVGs füllen */
+$$("[data-icon]").forEach((el) => { el.innerHTML = icon(el.dataset.icon); });
+
 function pageById(id) { return state.pages.find((p) => p.id === id); }
 function rotTotal(entry) { return norm360(entry.pdfPage.rotate + entry.extraRot); }
 function vp1(entry) { return entry.pdfPage.getViewport({ scale: 1, rotation: rotTotal(entry) }); }
@@ -478,16 +526,16 @@ function buildThumbs() {
     t.innerHTML =
       `<canvas></canvas><span class="t-num">${i + 1}</span>` +
       `<div class="t-bar">` +
-      `<button data-act="rotl" title="Links drehen">↺</button>` +
-      `<button data-act="rotr" title="Rechts drehen">↻</button>` +
-      `<button data-act="up" title="Nach oben">↑</button>` +
-      `<button data-act="down" title="Nach unten">↓</button>` +
-      `<button data-act="extract" title="Seite als PDF exportieren">⧉</button>` +
-      `<button data-act="del" class="t-del" title="Seite löschen">🗑</button>` +
+      `<button data-act="rotl" title="Links drehen">${icon("rot-l")}</button>` +
+      `<button data-act="rotr" title="Rechts drehen">${icon("rot-r")}</button>` +
+      `<button data-act="up" title="Nach oben">${icon("up")}</button>` +
+      `<button data-act="down" title="Nach unten">${icon("down")}</button>` +
+      `<button data-act="extract" title="Seite als PDF exportieren">${icon("extract")}</button>` +
+      `<button data-act="del" class="t-del" title="Seite löschen">${icon("trash")}</button>` +
       `</div>`;
     t.addEventListener("click", (e) => {
-      const act = e.target.dataset && e.target.dataset.act;
-      if (act) { e.stopPropagation(); pageAction(entry.id, act); return; }
+      const btn = e.target.closest ? e.target.closest("button[data-act]") : null;
+      if (btn) { e.stopPropagation(); pageAction(entry.id, btn.dataset.act); return; }
       pushHistory();
       gotoPage(state.pages.indexOf(pageById(entry.id)) + 1);
     });
@@ -702,7 +750,7 @@ function renderAnnots(entry) {
       d.dataset.id = a.id;
       d.style.left = a.x + "px"; d.style.top = a.y + "px";
       d.style.background = a.color;
-      d.textContent = "🗨";
+      d.innerHTML = icon("note");
       d.title = a.text;
       html.appendChild(d);
     }
