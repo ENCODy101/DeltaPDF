@@ -99,6 +99,15 @@ body:not(.has-doc) .needs-doc { display: none !important; }
 #thumbs { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 12px; }
 
 .thumb { position: relative; cursor: pointer; }
+.thumb.dragSrc { opacity: .45; }
+.thumb.drop-before::before,
+.thumb.drop-after::after {
+  content: ""; position: absolute; left: 2px; right: 2px; height: 3px;
+  background: var(--accent); border-radius: 2px; z-index: 3;
+  box-shadow: 0 0 6px rgba(59,130,246,.8);
+}
+.thumb.drop-before::before { top: -8px; }
+.thumb.drop-after::after { bottom: -8px; }
 .thumb canvas {
   display: block; width: 100%; background: #fff;
   border: 2px solid var(--border); border-radius: 4px;

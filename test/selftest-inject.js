@@ -133,6 +133,14 @@
     await addBlankPage();
     out("pagesAfterOps=" + state.pages.length);
 
+    // 7b) Drag&Drop-Umsortierung (Logik): letzte Seite nach ganz vorn, dann zurück
+    const orderBefore = state.pages.map((p) => p.id).join(",");
+    const lastPage = state.pages[state.pages.length - 1];
+    movePageTo(lastPage.id, state.pages[0].id, true);
+    out("dndMoved=" + (state.pages[0].id === lastPage.id));
+    movePageTo(lastPage.id, state.pages[state.pages.length - 1].id, false);
+    out("dndRestored=" + (state.pages.map((p) => p.id).join(",") === orderBefore));
+
     // 8) Export
     const ok = await exportPdf(state.pages, "out.pdf");
     out("export=" + ok);

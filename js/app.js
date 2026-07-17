@@ -540,12 +540,64 @@ function buildThumbs() {
       pushHistory();
       gotoPage(state.pages.indexOf(pageById(entry.id)) + 1);
     });
+    // Drag & Drop zum Umsortieren der Seiten
+    t.draggable = true;
+    t.addEventListener("dragstart", (e) => {
+      dragThumbId = entry.id;
+      e.dataTransfer.setData("text/plain", entry.id);
+      e.dataTransfer.effectAllowed = "move";
+      t.classList.add("dragSrc");
+    });
+    t.addEventListener("dragend", () => {
+      dragThumbId = null;
+      t.classList.remove("dragSrc");
+      clearThumbDropMarkers();
+    });
+    t.addEventListener("dragover", (e) => {
+      if (!dragThumbId || dragThumbId === entry.id) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = "move";
+      const r = t.getBoundingClientRect();
+      clearThumbDropMarkers();
+      t.classList.add(e.clientY < r.top + r.height / 2 ? "drop-before" : "drop-after");
+    });
+    t.addEventListener("drop", (e) => {
+      if (!dragThumbId || dragThumbId === entry.id) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const r = t.getBoundingClientRect();
+      movePageTo(dragThumbId, entry.id, e.clientY < r.top + r.height / 2);
+    });
+
     thumbsEl.appendChild(t);
     entry._thumbEl = t;
     entry._thumbRendered = false;
     ioThumb.observe(t);
   });
   updateCurrentPage();
+}
+
+let dragThumbId = null;
+
+function clearThumbDropMarkers() {
+  $$("#thumbs .thumb").forEach((el) => el.classList.remove("drop-before", "drop-after"));
+}
+
+/* Seite srcId vor/hinter Seite targetId einsortieren */
+function movePageTo(srcId, targetId, before) {
+  const from = state.pages.findIndex((p) => p.id === srcId);
+  if (from < 0) return;
+  const [moved] = state.pages.splice(from, 1);
+  let to = state.pages.findIndex((p) => p.id === targetId);
+  if (to < 0) { state.pages.splice(from, 0, moved); return; }
+  if (!before) to += 1;
+  state.pages.splice(to, 0, moved);
+  setDirty();
+  rebuildUI();
+  const pos = state.pages.indexOf(moved) + 1;
+  gotoPage(pos);
+  setStatus(`Seite an Position ${pos} verschoben.`);
 }
 
 function onThumbIntersect(entries) {

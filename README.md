@@ -90,7 +90,8 @@ Rückgängig machen: `powershell -ExecutionPolicy Bypass -File windows\uninstall
 
 **Seiten verwalten**
 - Drehen (links/rechts — Anmerkungen drehen korrekt mit)
-- Löschen, Verschieben (hoch/runter), leere Seite einfügen
+- Umsortieren per **Drag & Drop** in der Seitenleiste (oder hoch/runter-Buttons)
+- Löschen, leere Seite einfügen
 - Einzelne Seite als PDF **extrahieren**
 - Mehrere PDFs **zusammenführen** (Anhängen-Button oder Drag & Drop)
 
