@@ -59,10 +59,17 @@
       await new Promise((r) => setTimeout(r, 400));
       updateCurrentPage();
       out("afterLink=" + state.currentPage);
-      // Gegenverweis auf der Zielseite muss hervorgehoben sein (bis Seite verlassen wird)
-      for (let i = 0; i < 100 && !document.querySelector(".pdfLink.linkFocus"); i++) await new Promise((r) => setTimeout(r, 50));
+      // Gegenverweis auf der Zielseite muss hervorgehoben sein (bis Seite verlassen wird);
+      // langes Polling: die Zielseite muss dafür erst real fertig rendern
+      for (let i = 0; i < 400 && !document.querySelector(".pdfLink.linkFocus"); i++) await new Promise((r) => setTimeout(r, 100));
       out("counterparts=" + document.querySelectorAll(".pdfLink.linkFocus").length);
       out("focusIds=" + (state.linkFocus ? state.linkFocus.linkIds.length : -1));
+      const e2 = state.pages[2];
+      out("dbg p3: rendered=" + !!e2._rendered + " linksDone=" + !!e2._linksDone +
+        " layerAs=" + e2._el.querySelectorAll(".linkLayer a").length +
+        " focusPage=" + (state.linkFocus ? (state.linkFocus.pageId === e2.id) : "-") +
+        " ids=" + JSON.stringify(state.linkFocus ? state.linkFocus.linkIds : null) +
+        " domIds=" + JSON.stringify([...e2._el.querySelectorAll(".linkLayer a")].map((a) => a.dataset.linkId)));
       goBack();
       await new Promise((r) => setTimeout(r, 100));
       updateCurrentPage();

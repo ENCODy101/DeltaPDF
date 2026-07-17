@@ -9,18 +9,31 @@ param([switch]$OpenSettings)
 
 $ErrorActionPreference = "Stop"
 $dir = $PSScriptRoot
-$vbs = Join-Path $dir "launch-hidden.vbs"
-if (-not (Test-Path $vbs)) { throw "launch-hidden.vbs nicht gefunden in $dir" }
+$root = Split-Path -Parent $dir
 
 $progId = "BESTERPDF.Editor"
 $cls = "HKCU:\Software\Classes"
-$cmd = "wscript.exe `"$vbs`" `"%1`""
+
+# Bevorzugt: echte Desktop-App (Electron, siehe build-electron.ps1);
+# Fallback: Browser-Variante über unsichtbaren Launcher.
+$exe = Join-Path $root "dist\BESTER-PDF-Editor\BESTER-PDF-Editor.exe"
+if (Test-Path $exe) {
+  $cmd = "`"$exe`" `"%1`""
+  $icon = "$exe,0"
+  Write-Host "Registriere Desktop-App: $exe"
+} else {
+  $vbs = Join-Path $dir "launch-hidden.vbs"
+  if (-not (Test-Path $vbs)) { throw "Weder dist-Exe noch launch-hidden.vbs gefunden." }
+  $cmd = "wscript.exe `"$vbs`" `"%1`""
+  $icon = "$env:SystemRoot\System32\imageres.dll,-102"
+  Write-Host "Registriere Browser-Launcher (dist-Exe nicht gefunden)."
+}
 
 # ProgID mit Open-Befehl und Icon
 New-Item -Force -Path "$cls\$progId\shell\open\command" | Out-Null
 Set-Item -Path "$cls\$progId" -Value "BESTER PDF Editor"
 New-Item -Force -Path "$cls\$progId\DefaultIcon" | Out-Null
-Set-Item -Path "$cls\$progId\DefaultIcon" -Value "$env:SystemRoot\System32\imageres.dll,-102"
+Set-Item -Path "$cls\$progId\DefaultIcon" -Value $icon
 Set-Item -Path "$cls\$progId\shell\open\command" -Value $cmd
 
 # In der "Öffnen mit"-Liste für .pdf auftauchen

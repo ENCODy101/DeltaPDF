@@ -1,0 +1,9 @@
+{
+  "name": "bester-pdf-editor",
+  "productName": "BESTER PDF Editor",
+  "version": "1.0.0",
+  "description": "Lokaler PDF-Editor: Anzeigen, Anmerkungen, Seiten verwalten, E-Plan-Querverweise",
+  "main": "electron/main.js",
+  "author": "Hannes Schnell",
+  "license": "MIT"
+}

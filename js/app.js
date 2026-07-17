@@ -18,6 +18,7 @@ const state = {
   strokeW: 2,
   fontSize: 16,
   docName: "dokument.pdf",
+  docDir: null,       // Ursprungsordner (nur Electron) — Vorgabe beim Speichern
   sel: null,          // {pageId, annotId}
   undo: [], redo: [],
   query: "",
@@ -79,6 +80,7 @@ async function openFile(file, merge) {
       state.docName = file.name;
       document.body.classList.add("has-doc");
       $("#stDoc").textContent = file.name;
+      document.title = file.name + " — BESTER PDF Editor";
     } else {
       $("#stDoc").textContent = state.docName + " (+" + file.name + ")";
       setDirty();
@@ -342,7 +344,8 @@ function clearLinkFocus() {
 
 async function followLink(entry, ln) {
   if (ln.url || ln.unsafeUrl) {
-    if (ln.url) window.open(ln.url, "_blank", "noopener");
+    if (ln.url && window.electronAPI) window.electronAPI.openExternal(ln.url);
+    else if (ln.url) window.open(ln.url, "_blank", "noopener");
     else setStatus("Externer Verweis kann nicht geöffnet werden.");
     return;
   }
@@ -1568,6 +1571,17 @@ async function exportPdf(entries, filename) {
     }
 
     const bytes = await out.save();
+    if (window.electronAPI) {
+      // Echter Speichern-Dialog, Vorgabe: Ursprungsordner der Datei
+      const r = await window.electronAPI.savePdf({
+        suggestedName: filename,
+        defaultDir: state.docDir,
+        bytes,
+      });
+      if (r && r.ok) { setStatus(`Gespeichert: ${r.path}`); return true; }
+      if (r && r.canceled) { setStatus("Speichern abgebrochen."); return false; }
+      throw new Error((r && r.error) || "Speichern fehlgeschlagen");
+    }
     const blob = new Blob([bytes], { type: "application/pdf" });
     const aEl = document.createElement("a");
     aEl.href = URL.createObjectURL(blob);
@@ -1782,9 +1796,22 @@ wireEvents();
 updateUndoButtons();
 setStatus("PDF öffnen oder per Drag & Drop hierher ziehen.");
 
-/* Autostart: ?open=<url> — der Windows-Launcher (windows/launcher.ps1) serviert
-   die angeklickte PDF über den lokalen Mini-Server und öffnet diese Seite. */
+/* Autostart: In Electron liefert der Hauptprozess die per Dateizuordnung
+   geöffnete PDF; im Browser serviert sie der Windows-Launcher über ?open=<url>. */
 (async () => {
+  if (window.electronAPI) {
+    try {
+      const f = await window.electronAPI.getOpenFile();
+      if (f && f.error) throw new Error(f.error);
+      if (f) {
+        state.docDir = f.dir;
+        await openFile(new File([f.data], f.name, { type: "application/pdf" }), false);
+      }
+    } catch (err) {
+      setStatus("Automatisches Öffnen fehlgeschlagen: " + err.message);
+    }
+    return;
+  }
   const params = new URLSearchParams(location.search);
   const openUrl = params.get("open");
   if (!openUrl) return;

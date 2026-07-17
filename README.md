@@ -10,6 +10,25 @@ Einfach **`index.html` doppelklicken** — läuft komplett offline im Browser
 (Edge/Chrome/Firefox). Kein Server, kein Build, keine Internetverbindung nötig;
 alle Bibliotheken liegen lokal in `libs/`.
 
+## Desktop-App (Electron)
+
+Aus derselben Codebasis lässt sich eine echte Windows-App bauen — ohne
+Node/npm, das Build-Skript lädt nur die Electron-Runtime (einmalig ~110 MB)
+und legt die App-Dateien hinein:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windows\build-electron.ps1
+```
+
+Ergebnis: `dist\BESTER-PDF-Editor\BESTER-PDF-Editor.exe` — eigenes Fenster,
+eigener Taskleisten-Eintrag, nimmt PDF-Pfade als Argument entgegen
+(Doppelklick auf PDFs nach Registrierung, s. u.), und **Speichern öffnet
+einen echten Dialog** mit dem Ursprungsordner der Datei als Vorgabe
+(Überschreiben möglich) statt eines Browser-Downloads. Jede weitere
+geöffnete PDF bekommt ein eigenes Fenster (Einzelinstanz).
+
+Nach Code-Änderungen das Build-Skript einfach erneut ausführen.
+
 ## Als Standard-App für PDFs in Windows
 
 Einmalig registrieren (pro Benutzer, kein Admin nötig):
@@ -25,12 +44,13 @@ BESTER PDF Editor → „Immer“.**
 (Alternativ: Einstellungen → Apps → Standard-Apps → BESTER PDF Editor.)
 
 Ab dann öffnet ein Doppelklick auf jede PDF den Editor mit genau dieser Datei.
-Technisch startet `windows\launch-hidden.vbs` unsichtbar den
-`windows\launcher.ps1`, der einen Mini-Webserver nur auf `127.0.0.1` hochzieht
-(freier Port ab 8420), App + PDF ausliefert und den Standardbrowser öffnet.
-Der Server liefert ausschließlich Dateien aus dem Projektordner plus die
-angeklickte PDF und beendet sich nach 5 Minuten Leerlauf von selbst — die
-geöffnete Seite läuft danach unabhängig weiter.
+Das Skript registriert bevorzugt die **Electron-Exe** (falls
+`windows\build-electron.ps1` ausgeführt wurde); sonst die Browser-Variante:
+`windows\launch-hidden.vbs` startet unsichtbar den `windows\launcher.ps1`,
+der einen Mini-Webserver nur auf `127.0.0.1` hochzieht (freier Port ab 8420),
+App + PDF ausliefert und den Standardbrowser öffnet. Der Server liefert
+ausschließlich Dateien aus dem Projektordner plus die angeklickte PDF und
+beendet sich nach 5 Minuten Leerlauf von selbst.
 
 Rückgängig machen: `powershell -ExecutionPolicy Bypass -File windows\uninstall-standardapp.ps1`
 
