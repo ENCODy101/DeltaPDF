@@ -26,6 +26,7 @@ const state = {
   dirty: false,
   currentPage: 1,
   hist: { back: [], fwd: [] },
+  linkFocus: null,    // {pageId, linkIds:[], marker:{x,y}|null} — Gegenverweis-Hervorhebung
 };
 
 let nextId = 1;
@@ -95,6 +96,7 @@ function resetState() {
   state.query = ""; state.matches = []; state.matchPos = -1;
   state.dirty = false; state.currentPage = 1;
   state.hist = { back: [], fwd: [] };
+  state.linkFocus = null;
   $("#inpSearch").value = ""; $("#searchInfo").textContent = "";
 }
 
@@ -261,11 +263,80 @@ async function renderLinks(entry) {
       a.style.height = Math.abs(r[3] - r[1]) + "px";
       a.title = ln.url ? ln.url : "Zum Verweisziel springen (Alt+← zurück)";
       a.href = "#";
+      if (ln.id) a.dataset.linkId = ln.id;
       a.addEventListener("click", (e) => { e.preventDefault(); followLink(entry, ln); });
       layer.appendChild(a);
     }
+    applyLinkFocus(entry); // Hervorhebung nach Neuaufbau (Zoom/Drehung) wiederherstellen
   } catch (err) {
     console.error("Linkfehler", err);
+  }
+}
+
+/* Ziel eines Links auflösen → {idx: Seitenindex im Quelldokument, dest} */
+async function resolveDest(srcPdf, dest) {
+  if (typeof dest === "string") dest = await srcPdf.getDestination(dest);
+  if (!Array.isArray(dest) || !dest.length) return null;
+  const idx = typeof dest[0] === "number" ? dest[0] : await srcPdf.getPageIndex(dest[0]);
+  return { idx, dest };
+}
+
+/* Gegenverweise: Links auf der Zielseite, die zurück zur Ursprungsseite zeigen.
+   Bleiben hervorgehoben, bis die Seite verlassen wird. */
+async function focusCounterparts(entryT, originEntry, resolved) {
+  clearLinkFocus();
+  const srcPdf = state.sources[entryT.srcIdx].pdf;
+  const linkIds = [];
+  try {
+    const annots = await entryT.pdfPage.getAnnotations();
+    for (const ln of annots) {
+      if (ln.subtype !== "Link" || !ln.dest || !ln.id) continue;
+      const r = await resolveDest(srcPdf, ln.dest);
+      if (r && entryT.srcIdx === originEntry.srcIdx && r.idx === originEntry.pageIdx) linkIds.push(ln.id);
+    }
+  } catch (err) { console.error(err); }
+  let marker = null;
+  if (!linkIds.length) {
+    // Kein Gegenverweis vorhanden → Zielpunkt markieren
+    const v = vp1(entryT);
+    let x = 28, y = 28;
+    if (resolved.dest[1] && resolved.dest[1].name === "XYZ" && typeof resolved.dest[3] === "number") {
+      const p = v.convertToViewportPoint(resolved.dest[2] || 0, resolved.dest[3]);
+      x = p[0]; y = p[1];
+    }
+    marker = { x: clamp(x, 16, v.width - 16), y: clamp(y, 16, v.height - 16) };
+  }
+  state.linkFocus = { pageId: entryT.id, linkIds, marker };
+  applyLinkFocus(entryT);
+}
+
+function applyLinkFocus(entry) {
+  const lf = state.linkFocus;
+  if (!lf || lf.pageId !== entry.id || !entry._el) return;
+  const layer = entry._el.querySelector(".linkLayer");
+  layer.querySelectorAll(".linkTargetMarker").forEach((el) => el.remove());
+  let any = false;
+  for (const id of lf.linkIds) {
+    const el = layer.querySelector(`a[data-link-id="${id}"]`);
+    if (el) { el.classList.add("linkFocus"); any = true; }
+  }
+  if (!any && lf.marker) {
+    const m = document.createElement("div");
+    m.className = "linkTargetMarker";
+    m.style.left = lf.marker.x + "px";
+    m.style.top = lf.marker.y + "px";
+    layer.appendChild(m);
+  }
+}
+
+function clearLinkFocus() {
+  const lf = state.linkFocus;
+  if (!lf) return;
+  state.linkFocus = null;
+  const entry = pageById(lf.pageId);
+  if (entry && entry._el) {
+    entry._el.querySelectorAll(".pdfLink.linkFocus").forEach((el) => el.classList.remove("linkFocus"));
+    entry._el.querySelectorAll(".linkTargetMarker").forEach((el) => el.remove());
   }
 }
 
@@ -277,23 +348,23 @@ async function followLink(entry, ln) {
   }
   try {
     const srcPdf = state.sources[entry.srcIdx].pdf;
-    let dest = ln.dest;
-    if (typeof dest === "string") dest = await srcPdf.getDestination(dest);
-    if (!Array.isArray(dest) || !dest.length) { setStatus("Verweisziel nicht gefunden."); return; }
-    let destPageIdx;
-    if (typeof dest[0] === "number") destPageIdx = dest[0];
-    else destPageIdx = await srcPdf.getPageIndex(dest[0]);
-    const target = state.pages.findIndex((p) => p.srcIdx === entry.srcIdx && p.pageIdx === destPageIdx);
+    const resolved = await resolveDest(srcPdf, ln.dest);
+    if (!resolved) { setStatus("Verweisziel nicht gefunden."); return; }
+    const target = state.pages.findIndex((p) => p.srcIdx === entry.srcIdx && p.pageIdx === resolved.idx);
     if (target < 0) { setStatus("Verweisziel wurde gelöscht."); return; }
     pushHistory();
     gotoPage(target + 1);
     // XYZ-Ziele: exakte Position auf der Zielseite anfahren
     const entryT = state.pages[target];
+    const dest = resolved.dest;
     if (dest[1] && dest[1].name === "XYZ" && typeof dest[3] === "number" && entryT._el) {
       const p = vp1(entryT).convertToViewportPoint(dest[2] || 0, dest[3]);
       viewer.scrollTop = entryT._el.offsetTop + p[1] * state.scale - 24;
     }
-    setStatus(`Verweis: Seite ${target + 1} (Alt+← springt zurück)`);
+    await focusCounterparts(entryT, entry, resolved);
+    setStatus(state.linkFocus && state.linkFocus.linkIds.length
+      ? `Verweis: Seite ${target + 1} — Gegenverweis hervorgehoben (Alt+← zurück)`
+      : `Verweis: Seite ${target + 1} (Alt+← springt zurück)`);
   } catch (err) {
     console.error(err);
     setStatus("Verweis konnte nicht verfolgt werden.");
@@ -377,6 +448,11 @@ function updateCurrentPage() {
   state.currentPage = cur;
   if (document.activeElement !== $("#inpPage")) $("#inpPage").value = cur;
   $$("#thumbs .thumb").forEach((t, i) => t.classList.toggle("current", i === cur - 1));
+  // Gegenverweis-Hervorhebung erlischt, sobald die Zielseite verlassen wird
+  if (state.linkFocus) {
+    const curEntry = state.pages[cur - 1];
+    if (!curEntry || curEntry.id !== state.linkFocus.pageId) clearLinkFocus();
+  }
 }
 
 function gotoPage(n) {

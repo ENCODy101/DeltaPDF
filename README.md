@@ -17,6 +17,10 @@ alle Bibliotheken liegen lokal in `libs/`.
 - **Link-Verfolgung**: interne PDF-Verweise (z. B. Kreuzverweise in
   EPLAN-Schaltplänen) sind klickbar und springen exakt zur Zielposition;
   externe URLs öffnen im Browser
+- **Gegenverweis-Hervorhebung**: nach einem Link-Sprung werden auf der
+  Zielseite alle Verweise markiert, die zurück zur Ursprungsseite zeigen
+  (der EPLAN-Gegenkontakt) — die Markierung bleibt, bis man die Seite
+  verlässt; gibt es keinen Rückverweis, pulsiert ein Marker am Zielpunkt
 - **Sprung-Historie** mit Zurück/Vor (Alt+← / Alt+→) — wie in PDF-XChange;
   auch Sprünge über Miniaturen und Seitenzahl-Eingabe landen in der Historie
 - Zoom (Strg+Mausrad, Buttons, An-Breite / Ganze-Seite), bis 600 %

@@ -28,6 +28,13 @@
       Dest: [doc.getPage(2).ref, PDFLib.PDFName.of("XYZ"), 0, 800, null],
     });
     doc.getPage(0).node.set(PDFLib.PDFName.of("Annots"), doc.context.obj([doc.context.register(linkDict)]));
+    // Gegenverweis (wie EPLAN): Seite 3 → zurück auf Seite 1
+    const linkBack = doc.context.obj({
+      Type: "Annot", Subtype: "Link",
+      Rect: [300, 640, 500, 720], Border: [0, 0, 0],
+      Dest: [doc.getPage(0).ref, PDFLib.PDFName.of("XYZ"), 0, 800, null],
+    });
+    doc.getPage(2).node.set(PDFLib.PDFName.of("Annots"), doc.context.obj([doc.context.register(linkBack)]));
     const bytes = await doc.save();
     const file = new File([bytes], "test.pdf", { type: "application/pdf" });
 
@@ -52,11 +59,17 @@
       await new Promise((r) => setTimeout(r, 400));
       updateCurrentPage();
       out("afterLink=" + state.currentPage);
+      // Gegenverweis auf der Zielseite muss hervorgehoben sein (bis Seite verlassen wird)
+      for (let i = 0; i < 100 && !document.querySelector(".pdfLink.linkFocus"); i++) await new Promise((r) => setTimeout(r, 50));
+      out("counterparts=" + document.querySelectorAll(".pdfLink.linkFocus").length);
+      out("focusIds=" + (state.linkFocus ? state.linkFocus.linkIds.length : -1));
       goBack();
       await new Promise((r) => setTimeout(r, 100));
       updateCurrentPage();
       out("afterBack=" + state.currentPage);
       out("histFwd=" + state.hist.fwd.length);
+      // Beim Verlassen der Zielseite muss die Hervorhebung erlöschen
+      out("focusCleared=" + (document.querySelectorAll(".pdfLink.linkFocus, .linkTargetMarker").length === 0 && !state.linkFocus));
     }
 
     // 4) Anmerkungen aller Typen setzen
