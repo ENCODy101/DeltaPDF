@@ -48,7 +48,9 @@ function createWindow(pdfPath) {
         console.log("SMOKETEST| FAIL: " + err.message);
       }
       app.quit();
+      setTimeout(() => app.exit(0), 3000); // harter Fallback gegen Zombie-Prozesse
     });
+    setTimeout(() => { console.log("SMOKETEST| TIMEOUT"); app.exit(1); }, 30000);
   }
   return win;
 }

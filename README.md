@@ -77,6 +77,10 @@ Rückgängig machen: `powershell -ExecutionPolicy Bypass -File windows\uninstall
 - Linie, Pfeil, Rechteck, Ellipse (Shift = gerade/quadratisch)
 - 𝐓 Textfelder (mehrzeilig, Umlaute, Farbe, Schriftgröße) — nachträglich
   editierbar per Doppelklick oder F2
+- ✏️ **Vorhandenen PDF-Text bearbeiten** (Werkzeug „Bearbeiten“, Taste B):
+  Klick auf eine Textzeile erkennt Zeile, Schriftgröße sowie Text- und
+  Hintergrundfarbe automatisch (Pixel-Sampling) und ersetzt sie durch eine
+  passende Abdeckung mit neuem Text — direkt an Ort und Stelle editierbar
 - 🗨 **Notizen** (Sticky Notes) — beim Export echte PDF-Popup-Annotationen
   (öffnen sich in Acrobat & Co.)
 - ⬜ Whiteout zum Abdecken von Inhalten
@@ -136,7 +140,10 @@ prüft das Ergebnis inklusive Pixeltest des gerenderten Exports.
 
 ## Grenzen (Roadmap)
 
-- Kein Bearbeiten von vorhandenem PDF-Text (Workaround: Whiteout + Textfeld)
+- Textbearbeitung ersetzt per Abdeckung + neuem Text (Helvetica): Der
+  Originaltext bleibt technisch unter der Abdeckung im PDF erhalten —
+  das ist **keine Schwärzung/Redaction** für vertrauliche Inhalte, und die
+  Original-Schriftart wird nicht übernommen
 - Kein OCR, kein Ausfüllen interaktiver AcroForm-Formulare
 - Interne Links funktionieren im Editor; im exportierten PDF werden ihre
   Sprungziele nach Seiten-Umsortierung nicht neu verdrahtet

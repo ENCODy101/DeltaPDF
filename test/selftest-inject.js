@@ -79,6 +79,21 @@
       out("focusCleared=" + (document.querySelectorAll(".pdfLink.linkFocus, .linkTargetMarker").length === 0 && !state.linkFocus));
     }
 
+    // 3c) Vorhandenen PDF-Text bearbeiten (Overlay: Abdeckung + neuer Text)
+    const teSpan = e0._el.querySelector(".textLayer span");
+    if (teSpan) {
+      editExistingText(e0, teSpan);
+      const te = e0.annots.find((x) => x.type === "textedit");
+      out("teText=" + JSON.stringify(te && te.text));
+      out("teColors=" + (te && (te.bg + "/" + te.color)));
+      out("teSize=" + (te && te.size));
+      if (document.activeElement && document.activeElement.isContentEditable) document.activeElement.blur();
+      await new Promise((r) => setTimeout(r, 80));
+      if (te) { te.text = "Ersetzter Titel 42"; renderAnnots(e0); }
+    } else {
+      out("teText=KEIN-SPAN");
+    }
+
     // 4) Anmerkungen aller Typen setzen
     e0.annots.push({ id: "t1", type: "text", x: 60, y: 60, text: "Prüfung äöüß\nZeile 2", color: "#ff0000", size: 18 });
     e0.annots.push({ id: "p1", type: "path", points: [{ x: 10, y: 10 }, { x: 100, y: 80 }, { x: 150, y: 30 }], color: "#0000ff", width: 3, opacity: 1 });
@@ -153,6 +168,7 @@
         for (const mm of str.matchAll(/\(((?:[^\\)]|\\.)*)\)\s*Tj/g)) tjs.push(mm[1]);
       }
       out("decodedTj=" + JSON.stringify(tjs));
+      out("teExported=" + tjs.includes("Ersetzter Titel 42"));
       const redoc = await PDFLib.PDFDocument.load(buf.slice(), { ignoreEncryption: true });
       const fdict = redoc.getPage(0).node.Resources().get(PDFLib.PDFName.of("Font"));
       out("fontRes=" + (fdict ? fdict.toString().replace(/\s+/g, " ") : "none"));

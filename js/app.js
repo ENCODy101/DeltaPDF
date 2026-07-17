@@ -56,6 +56,7 @@ const ICONS = {
   rect: '<rect x="4" y="6" width="16" height="12" rx="1.5"/>',
   ellipse: '<ellipse cx="12" cy="12" rx="8.5" ry="6"/>',
   text: '<path d="M5 7V5h14v2"/><path d="M12 5v14"/><path d="M9 19h6"/>',
+  "text-edit": '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z"/>',
   note: '<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
   whiteout: '<path d="M4 5h16M4 9h10"/><rect x="9" y="12" width="12" height="8" rx="1.5" fill="currentColor" opacity="0.85"/>',
   image: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="m21 15-4.5-4.5L7 19"/>',
@@ -636,7 +637,7 @@ function remapAnnotsForRotation(entry, oldRot, newRot) {
       const c1 = m(a.x, a.y), c2 = m(a.x + a.w, a.y + a.h);
       a.x = Math.min(c1[0], c2[0]); a.y = Math.min(c1[1], c2[1]);
       a.w = Math.abs(c2[0] - c1[0]); a.h = Math.abs(c2[1] - c1[1]);
-    } else if (a.type === "image") {
+    } else if (a.type === "image" || a.type === "textedit") {
       const c = m(a.x + a.w / 2, a.y + a.h / 2); // Größe/Ausrichtung behalten, Mitte neu
       a.x = c[0] - a.w / 2; a.y = c[1] - a.h / 2;
     } else if (a.type === "text" || a.type === "note") {
@@ -735,6 +736,20 @@ function renderAnnots(entry) {
       d.textContent = a.text;
       html.appendChild(d);
       a._w = d.offsetWidth; a._h = d.offsetHeight;
+    } else if (a.type === "textedit") {
+      const d = document.createElement("div");
+      d.className = "txtAnnot teAnnot";
+      d.dataset.id = a.id;
+      d.style.left = a.x + "px";
+      d.style.top = a.y + "px";
+      d.style.minWidth = a.w + "px";
+      d.style.minHeight = a.h + "px";
+      d.style.fontSize = a.size + "px";
+      d.style.color = a.color;
+      d.style.background = a.bg;
+      d.textContent = a.text;
+      html.appendChild(d);
+      a._w = d.offsetWidth; a._h = d.offsetHeight;
     } else if (a.type === "image") {
       const img = document.createElement("img");
       img.className = "imgAnnot";
@@ -772,6 +787,7 @@ function annotBBox(a) {
       return { x: Math.min(a.x1, a.x2) - pad, y: Math.min(a.y1, a.y2) - pad, w: Math.abs(a.x2 - a.x1) + 2 * pad, h: Math.abs(a.y2 - a.y1) + 2 * pad };
     }
     case "text": return { x: a.x, y: a.y, w: a._w || 40, h: a._h || a.size * 1.3 };
+    case "textedit": return { x: a.x, y: a.y, w: Math.max(a.w, a._w || 0), h: Math.max(a.h, a._h || 0) };
     case "note": return { x: a.x, y: a.y, w: NOTE_SIZE, h: NOTE_SIZE };
     case "textmark": {
       const x0 = Math.min(...a.rects.map((r) => r.x)), y0 = Math.min(...a.rects.map((r) => r.y));
@@ -785,7 +801,7 @@ function annotBBox(a) {
   }
 }
 
-const RESIZABLE = new Set(["rect", "ellipse", "whiteout", "image"]);
+const RESIZABLE = new Set(["rect", "ellipse", "whiteout", "image", "textedit"]);
 
 function renderSelBox() {
   $$(".selBox").forEach((e) => e.remove());
@@ -942,6 +958,12 @@ function bindPageEvents(entry, el) {
     else if (t.classList.contains("noteAnnot")) editNote(entry, a);
   });
 
+  // Bearbeiten-Werkzeug: Klick auf vorhandenen PDF-Text
+  el.querySelector(".textLayer").addEventListener("click", (e) => {
+    if (state.tool !== "textedit") return;
+    if (e.target.tagName === "SPAN") editExistingText(entry, e.target);
+  });
+
   // Klick auf leere Fläche: Auswahl aufheben
   el.addEventListener("pointerdown", (e) => {
     if (state.tool === "select" && (e.target.tagName === "CANVAS" || e.target.classList.contains("textLayer") || e.target.closest(".textLayer")))
@@ -1071,6 +1093,132 @@ function startEditText(entry, a, div, isNew) {
     if (e.key === "Escape") { e.preventDefault(); div.blur(); }
     e.stopPropagation();
   });
+}
+
+/* --------------------- Vorhandenen PDF-Text bearbeiten ------------------ */
+/* Ansatz: Textzeile unter dem Klick erkennen, Hintergrund-/Schriftfarbe vom
+   gerenderten Canvas sampeln, Abdeckung in Hintergrundfarbe + editierbarer
+   Text als ein Overlay ("textedit"). Beim Export wird beides eingebrannt.
+   Hinweis: Der Originaltext bleibt unter der Abdeckung im PDF erhalten
+   (keine Schwärzung/Redaction). */
+
+function editExistingText(entry, span) {
+  const pageEl = entry._el;
+  const pr = pageEl.getBoundingClientRect();
+  const s = state.scale;
+  const r0 = span.getBoundingClientRect();
+  const cy = r0.top + r0.height / 2;
+
+  // Punkt bereits von einer bestehenden Bearbeitung abgedeckt? Dann diese editieren.
+  const px = (r0.left - pr.left) / s, py = (r0.top - pr.top) / s;
+  const existing = entry.annots.find((a) => a.type === "textedit" &&
+    px >= a.x && px <= a.x + Math.max(a.w, a._w || 0) && py >= a.y && py <= a.y + Math.max(a.h, a._h || 0));
+  if (existing) {
+    const div = pageEl.querySelector(`.txtAnnot[data-id="${existing.id}"]`);
+    if (div) startEditText(entry, existing, div);
+    return;
+  }
+
+  // Alle Spans derselben Zeile einsammeln (gleiche Grundlinie)
+  const spans = [...pageEl.querySelectorAll(".textLayer span")]
+    .map((el) => ({ el, r: el.getBoundingClientRect() }))
+    .filter(({ r }) => r.width > 0.5 && r.height > 0.5 &&
+      Math.abs(r.top + r.height / 2 - cy) < Math.max(r.height, r0.height) * 0.55)
+    .sort((a, b) => a.r.left - b.r.left);
+  if (!spans.length) return;
+
+  // Text zusammensetzen (Lücken zwischen Spans als Leerzeichen)
+  let text = "";
+  let prevRight = null;
+  for (const { el, r } of spans) {
+    if (prevRight !== null && r.left - prevRight > r.height * 0.22 && !text.endsWith(" ")) text += " ";
+    text += el.textContent;
+    prevRight = r.right;
+  }
+  text = text.replace(/\s+/g, " ").trim();
+  if (!text) return;
+
+  // Bounding-Box der Zeile in vp1-Koordinaten (leicht gepolstert)
+  const left = Math.min(...spans.map(({ r }) => r.left));
+  const top = Math.min(...spans.map(({ r }) => r.top));
+  const right = Math.max(...spans.map(({ r }) => r.right));
+  const bottom = Math.max(...spans.map(({ r }) => r.bottom));
+  const pad = 1.5;
+  const bx = (left - pr.left) / s - pad, by = (top - pr.top) / s - pad;
+  const bw = (right - left) / s + 2 * pad, bh = (bottom - top) / s + 2 * pad;
+
+  // Schriftgröße aus dem Span-Stil (gerendert bei aktueller Skalierung)
+  let size = 0;
+  for (const { el } of spans) size = Math.max(size, parseFloat(el.style.fontSize) || 0);
+  size = size ? size / s : bh * 0.8;
+
+  const colors = samplePageColors(entry, bx, by, bw, bh);
+
+  const before = deep(entry.annots);
+  const a = {
+    id: uid(), type: "textedit",
+    x: bx, y: by, w: bw, h: bh,
+    text, size: Math.round(size * 10) / 10,
+    color: colors.fg, bg: colors.bg,
+  };
+  entry.annots.push(a);
+  pushUndo(entry, before);
+  renderAnnots(entry);
+  const div = pageEl.querySelector(`.txtAnnot[data-id="${a.id}"]`);
+  if (div) startEditText(entry, a, div);
+  setStatus("Text ersetzen — tippen und daneben klicken. Strg+Z entfernt die Ersetzung.");
+}
+
+/* Hintergrund- und Schriftfarbe eines Bereichs vom gerenderten Canvas ablesen */
+function samplePageColors(entry, bx, by, bw, bh) {
+  const fallback = { bg: "#ffffff", fg: "#000000" };
+  try {
+    const canvas = entry._el.querySelector("canvas.pageCanvas");
+    if (!canvas.width) return fallback;
+    const f = canvas.width / vp1(entry).width; // vp1 -> Canvas-Pixel
+    const m = Math.ceil(4 * f); // Rand außen für Hintergrund-Sampling
+    const x = Math.max(0, Math.floor(bx * f) - m);
+    const y = Math.max(0, Math.floor(by * f) - m);
+    const w = Math.min(canvas.width - x, Math.ceil(bw * f) + 2 * m);
+    const h = Math.min(canvas.height - y, Math.ceil(bh * f) + 2 * m);
+    if (w < 4 || h < 4) return fallback;
+    const data = canvas.getContext("2d").getImageData(x, y, w, h).data;
+
+    const bucket = (i) => ((data[i] >> 4) << 8) | ((data[i + 1] >> 4) << 4) | (data[i + 2] >> 4);
+    const counts = new Map();
+    const tally = (i) => {
+      const k = bucket(i);
+      const e = counts.get(k) || { n: 0, r: 0, g: 0, b: 0 };
+      e.n++; e.r += data[i]; e.g += data[i + 1]; e.b += data[i + 2];
+      counts.set(k, e);
+    };
+    // Hintergrund: Pixel des äußeren Rahmens
+    for (let ix = 0; ix < w; ix++) { tally((ix) * 4); tally(((h - 1) * w + ix) * 4); }
+    for (let iy = 0; iy < h; iy++) { tally((iy * w) * 4); tally((iy * w + w - 1) * 4); }
+    let bg = null, bgKey = 0, max = -1;
+    for (const [k, e] of counts) if (e.n > max) { max = e.n; bgKey = k; bg = e; }
+    const bgc = bg ? [Math.round(bg.r / bg.n), Math.round(bg.g / bg.n), Math.round(bg.b / bg.n)] : [255, 255, 255];
+
+    // Schriftfarbe: häufigste deutlich vom Hintergrund abweichende Farbe im Inneren
+    counts.clear();
+    for (let iy = m; iy < h - m; iy += 1) {
+      for (let ix = m; ix < w - m; ix += 1) {
+        const i = (iy * w + ix) * 4;
+        const d = Math.abs(data[i] - bgc[0]) + Math.abs(data[i + 1] - bgc[1]) + Math.abs(data[i + 2] - bgc[2]);
+        if (d > 120) tally(i);
+      }
+    }
+    let fg = null; max = -1;
+    for (const [k, e] of counts) if (k !== bgKey && e.n > max) { max = e.n; fg = e; }
+    const hex = (c) => "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
+    return {
+      bg: hex(bgc),
+      fg: fg ? hex([Math.round(fg.r / fg.n), Math.round(fg.g / fg.n), Math.round(fg.b / fg.n)]) : "#000000",
+    };
+  } catch (err) {
+    console.error("Sampling fehlgeschlagen", err);
+    return fallback;
+  }
 }
 
 /* ------------------------------ Bilder ---------------------------------- */
@@ -1323,13 +1471,20 @@ async function drawAnnotsToCanvas(entry, ctx, s) {
           ctx.beginPath(); ctx.moveTo(r.x * s, y * s); ctx.lineTo((r.x + r.w) * s, y * s); ctx.stroke();
         }
       }
-    } else if (a.type === "text" && a.text.trim()) {
-      ctx.fillStyle = a.color;
+    } else if ((a.type === "text" || a.type === "textedit") && a.text.trim()) {
       ctx.font = `${a.size * s}px Helvetica, Arial, sans-serif`;
       ctx.textBaseline = "alphabetic";
       const lines = a.text.split("\n");
+      const isTe = a.type === "textedit";
+      if (isTe) {
+        let w = a.w, h = Math.max(a.h, lines.length * a.size * 1.25 + 2);
+        for (const line of lines) w = Math.max(w, ctx.measureText(line).width / s + 4);
+        ctx.fillStyle = a.bg;
+        ctx.fillRect(a.x * s, a.y * s, w * s, h * s);
+      }
+      ctx.fillStyle = a.color;
       for (let i = 0; i < lines.length; i++) {
-        ctx.fillText(lines[i], a.x * s, (a.y + a.size * 0.93 + i * a.size * 1.25) * s);
+        ctx.fillText(lines[i], (a.x + (isTe ? 2 : 0)) * s, (a.y + (isTe ? 1.5 : 0) + a.size * 0.93 + i * a.size * 1.25) * s);
       }
     } else if (a.type === "image") {
       const im = await imageElFor(a.imgId);
@@ -1561,12 +1716,24 @@ async function exportPdf(entries, filename) {
             `C${sv(cx - rx, cy - k * ry)} ${sv(cx - k * rx, cy - ry)} ${sv(cx, cy - ry)} ` +
             `C${sv(cx + k * rx, cy - ry)} ${sv(cx + rx, cy - k * ry)} ${sv(cx + rx, cy)} Z`;
           page.drawSvgPath(d, { ...svgOpts, borderColor: hexToRgb(a.color), borderWidth: a.width });
-        } else if (a.type === "text" && a.text.trim()) {
+        } else if ((a.type === "text" || a.type === "textedit") && a.text.trim()) {
           const lines = a.text.split("\n");
           const lh = a.size * 1.25;
+          if (a.type === "textedit") {
+            // Abdeckung in Hintergrundfarbe, groß genug für den neuen Text
+            let w = a.w, h = a.h;
+            for (const line of lines) {
+              w = Math.max(w, font.widthOfTextAtSize(sanitizeWinAnsi(line), a.size) + 4);
+            }
+            h = Math.max(h, lines.length * lh + 2);
+            const d = `M${sv(a.x, a.y)} L${sv(a.x + w, a.y)} L${sv(a.x + w, a.y + h)} L${sv(a.x, a.y + h)} Z`;
+            page.drawSvgPath(d, { ...svgOpts, color: hexToRgb(a.bg), borderWidth: 0 });
+          }
+          const padX = a.type === "textedit" ? 2 : 0;
+          const padY = a.type === "textedit" ? 1.5 : 0;
           for (let i = 0; i < lines.length; i++) {
             if (!lines[i]) continue;
-            const [X, Y] = toPdf(a.x, a.y + a.size * 0.93 + i * lh);
+            const [X, Y] = toPdf(a.x + padX, a.y + padY + a.size * 0.93 + i * lh);
             page.drawText(sanitizeWinAnsi(lines[i]), {
               x: X, y: Y, size: a.size, font,
               color: hexToRgb(a.color), rotate: degrees(rot),
@@ -1664,6 +1831,7 @@ const TOOL_HINTS = {
   rect: "Rechteck aufziehen · Shift: Quadrat",
   ellipse: "Ellipse aufziehen · Shift: Kreis",
   text: "Auf die Seite klicken und Text tippen",
+  textedit: "Auf eine Textzeile im Dokument klicken, um sie zu ersetzen",
   whiteout: "Bereich aufziehen, der weiß abgedeckt wird",
   note: "Auf die Seite klicken, um eine Notiz anzuheften (Doppelklick: bearbeiten)",
 };
@@ -1783,7 +1951,7 @@ function wireEvents() {
     if (e.altKey && e.key === "ArrowRight") { e.preventDefault(); goForward(); return; }
     if (typing) return;
 
-    const toolKeys ={ v: "select", p: "pen", h: "highlight", l: "line", a: "arrow", r: "rect", e: "ellipse", t: "text", w: "whiteout", n: "note" };
+    const toolKeys = { v: "select", p: "pen", h: "highlight", l: "line", a: "arrow", r: "rect", e: "ellipse", t: "text", b: "textedit", w: "whiteout", n: "note" };
     const k = e.key.toLowerCase();
     // H mit aktiver Textauswahl = Auswahl markieren statt Werkzeugwechsel
     if (k === "h" && getSelectionInfo()) { e.preventDefault(); createTextmark("highlight"); return; }
@@ -1831,8 +1999,8 @@ function applyStyleToSelection() {
   if (!a) return;
   const before = deep(entry.annots);
   if ("color" in a && a.type !== "whiteout" && a.type !== "image") a.color = state.color;
-  if ("width" in a && a.type !== "text") a.width = state.strokeW;
-  if (a.type === "text") a.size = state.fontSize;
+  if ("width" in a && a.type !== "text" && a.type !== "textedit") a.width = state.strokeW;
+  if (a.type === "text" || a.type === "textedit") a.size = state.fontSize;
   pushUndo(entry, before);
   renderAnnots(entry);
 }

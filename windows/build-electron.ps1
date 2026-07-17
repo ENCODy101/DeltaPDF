@@ -15,6 +15,14 @@ if (-not (Test-Path $zip)) {
   Invoke-WebRequest -Uri "https://github.com/electron/electron/releases/download/v$version/electron-v$version-win32-x64.zip" -OutFile $zip
 }
 
+# Laufende Instanzen blockieren das Überschreiben der Exe
+$running = Get-Process "BESTER-PDF-Editor" -ErrorAction SilentlyContinue
+if ($running) {
+  Write-Host "Beende laufende Editor-Instanz(en) ..."
+  $running | Stop-Process -Force
+  Start-Sleep -Seconds 1
+}
+
 Write-Host "Entpacke Runtime ..."
 if (Test-Path $dist) { Remove-Item -Recurse -Force $dist }
 New-Item -ItemType Directory -Force $dist | Out-Null

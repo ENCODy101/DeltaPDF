@@ -251,6 +251,13 @@ body.tool-whiteout .hitLayer { cursor: crosshair; }
 body.tool-text .hitLayer { cursor: text; }
 body.tool-note .hitLayer { cursor: copy; }
 
+/* Bearbeiten-Werkzeug: Klicks gehen direkt an die Textebene */
+body.tool-textedit .hitLayer { display: none; }
+body.tool-textedit .textLayer span { cursor: text; }
+body.tool-textedit .textLayer span:hover { background: rgba(59,130,246,.28); border-radius: 2px; }
+
+.annotHtml .teAnnot { line-height: 1.25; padding: 1.5px 2px; box-sizing: border-box; }
+
 /* ---------- Quick-Menü (Textauswahl) ---------- */
 #quickMenu {
   position: fixed; z-index: 100;
