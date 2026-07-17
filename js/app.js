@@ -556,7 +556,6 @@ function buildThumbs() {
     t.addEventListener("dragover", (e) => {
       if (!dragThumbId || dragThumbId === entry.id) return;
       e.preventDefault();
-      e.stopPropagation();
       e.dataTransfer.dropEffect = "move";
       const r = t.getBoundingClientRect();
       clearThumbDropMarkers();
@@ -583,6 +582,39 @@ let dragThumbId = null;
 function clearThumbDropMarkers() {
   $$("#thumbs .thumb").forEach((el) => el.classList.remove("drop-before", "drop-after"));
 }
+
+/* Auto-Scroll der Seitenleiste, wenn beim Ziehen der Rand erreicht wird */
+let thumbScrollSpeed = 0;
+let thumbScrollRaf = null;
+
+function thumbScrollTick() {
+  if (!thumbScrollSpeed || !dragThumbId) { thumbScrollRaf = null; return; }
+  thumbsEl.scrollTop += thumbScrollSpeed;
+  thumbScrollRaf = requestAnimationFrame(thumbScrollTick);
+}
+
+thumbsEl.addEventListener("dragover", (e) => {
+  if (!dragThumbId) return;
+  e.preventDefault(); // Drop auch in Lücken zwischen Miniaturen erlauben
+  const r = thumbsEl.getBoundingClientRect();
+  const zone = 60;
+  let v = 0;
+  if (e.clientY < r.top + zone) v = -Math.ceil((r.top + zone - e.clientY) / 4);
+  else if (e.clientY > r.bottom - zone) v = Math.ceil((e.clientY - (r.bottom - zone)) / 4);
+  thumbScrollSpeed = v;
+  if (v && !thumbScrollRaf) thumbScrollRaf = requestAnimationFrame(thumbScrollTick);
+});
+
+thumbsEl.addEventListener("drop", (e) => {
+  // Drop in einer Lücke: nimmt die aktuell markierte Einfügeposition
+  if (!dragThumbId) return;
+  e.preventDefault();
+  const marked = thumbsEl.querySelector(".thumb.drop-before, .thumb.drop-after");
+  if (marked) movePageTo(dragThumbId, marked.dataset.id, marked.classList.contains("drop-before"));
+  thumbScrollSpeed = 0;
+});
+
+window.addEventListener("dragend", () => { thumbScrollSpeed = 0; });
 
 /* Seite srcId vor/hinter Seite targetId einsortieren */
 function movePageTo(srcId, targetId, before) {
