@@ -25,6 +25,7 @@ const state = {
   matchPos: -1,
   dirty: false,
   currentPage: 1,
+  hist: { back: [], fwd: [] },
 };
 
 let nextId = 1;
@@ -93,6 +94,7 @@ function resetState() {
   state.undo = []; state.redo = []; state.sel = null;
   state.query = ""; state.matches = []; state.matchPos = -1;
   state.dirty = false; state.currentPage = 1;
+  state.hist = { back: [], fwd: [] };
   $("#inpSearch").value = ""; $("#searchInfo").textContent = "";
 }
 
@@ -122,6 +124,7 @@ function buildViewer() {
     el.innerHTML =
       `<canvas class="pageCanvas"></canvas>` +
       `<div class="textLayer"></div>` +
+      `<div class="linkLayer"></div>` +
       `<svg class="annotSvg" xmlns="http://www.w3.org/2000/svg"></svg>` +
       `<div class="annotHtml"></div>` +
       `<div class="hitLayer"></div>`;
@@ -149,6 +152,9 @@ function sizePageDom(entry, el, v1) {
   const html = el.querySelector(".annotHtml");
   html.style.width = v1.width + "px"; html.style.height = v1.height + "px";
   html.style.transform = `scale(${s})`;
+  const links = el.querySelector(".linkLayer");
+  links.style.width = v1.width + "px"; links.style.height = v1.height + "px";
+  links.style.transform = `scale(${s})`;
   const tl = el.querySelector(".textLayer");
   tl.style.setProperty("--scale-factor", s);
 }
@@ -193,6 +199,8 @@ async function renderPage(entry) {
     const tc = await entry.pdfPage.getTextContent();
     await pdfjsLib.renderTextLayer({ textContentSource: tc, container: tl, viewport: vp }).promise;
 
+    renderLinks(entry);
+
     entry._rendered = true;
     entry._renderedScale = scale;
     entry._renderedRot = rot;
@@ -229,6 +237,92 @@ function invalidateAllPages() {
     io.observe(entry._el); // feuert erneut, rendert sichtbare Seiten
   }
   renderSelBox();
+}
+
+/* --------------------- Links & Verweis-Navigation ----------------------- */
+
+async function renderLinks(entry) {
+  if (entry._linksDone || !entry._el) return;
+  entry._linksDone = true;
+  try {
+    const annots = await entry.pdfPage.getAnnotations();
+    const layer = entry._el.querySelector(".linkLayer");
+    layer.innerHTML = "";
+    const links = annots.filter((a) => a.subtype === "Link" && (a.dest || a.url || a.unsafeUrl));
+    if (!links.length) return;
+    const v = vp1(entry);
+    for (const ln of links) {
+      const r = v.convertToViewportRectangle(ln.rect);
+      const a = document.createElement("a");
+      a.className = "pdfLink";
+      a.style.left = Math.min(r[0], r[2]) + "px";
+      a.style.top = Math.min(r[1], r[3]) + "px";
+      a.style.width = Math.abs(r[2] - r[0]) + "px";
+      a.style.height = Math.abs(r[3] - r[1]) + "px";
+      a.title = ln.url ? ln.url : "Zum Verweisziel springen (Alt+← zurück)";
+      a.href = "#";
+      a.addEventListener("click", (e) => { e.preventDefault(); followLink(entry, ln); });
+      layer.appendChild(a);
+    }
+  } catch (err) {
+    console.error("Linkfehler", err);
+  }
+}
+
+async function followLink(entry, ln) {
+  if (ln.url || ln.unsafeUrl) {
+    if (ln.url) window.open(ln.url, "_blank", "noopener");
+    else setStatus("Externer Verweis kann nicht geöffnet werden.");
+    return;
+  }
+  try {
+    const srcPdf = state.sources[entry.srcIdx].pdf;
+    let dest = ln.dest;
+    if (typeof dest === "string") dest = await srcPdf.getDestination(dest);
+    if (!Array.isArray(dest) || !dest.length) { setStatus("Verweisziel nicht gefunden."); return; }
+    let destPageIdx;
+    if (typeof dest[0] === "number") destPageIdx = dest[0];
+    else destPageIdx = await srcPdf.getPageIndex(dest[0]);
+    const target = state.pages.findIndex((p) => p.srcIdx === entry.srcIdx && p.pageIdx === destPageIdx);
+    if (target < 0) { setStatus("Verweisziel wurde gelöscht."); return; }
+    pushHistory();
+    gotoPage(target + 1);
+    // XYZ-Ziele: exakte Position auf der Zielseite anfahren
+    const entryT = state.pages[target];
+    if (dest[1] && dest[1].name === "XYZ" && typeof dest[3] === "number" && entryT._el) {
+      const p = vp1(entryT).convertToViewportPoint(dest[2] || 0, dest[3]);
+      viewer.scrollTop = entryT._el.offsetTop + p[1] * state.scale - 24;
+    }
+    setStatus(`Verweis: Seite ${target + 1} (Alt+← springt zurück)`);
+  } catch (err) {
+    console.error(err);
+    setStatus("Verweis konnte nicht verfolgt werden.");
+  }
+}
+
+/* Sprung-Historie (wie PDF-XChange: Alt+← / Alt+→) — Positionen als
+   Scroll-Verhältnis, damit sie Zoom-Änderungen überleben */
+function pushHistory() {
+  state.hist.back.push(viewer.scrollTop / Math.max(1, viewer.scrollHeight));
+  if (state.hist.back.length > 50) state.hist.back.shift();
+  state.hist.fwd = [];
+  updateNavButtons();
+}
+function goBack() {
+  if (!state.hist.back.length) return;
+  state.hist.fwd.push(viewer.scrollTop / Math.max(1, viewer.scrollHeight));
+  viewer.scrollTop = state.hist.back.pop() * viewer.scrollHeight;
+  updateNavButtons();
+}
+function goForward() {
+  if (!state.hist.fwd.length) return;
+  state.hist.back.push(viewer.scrollTop / Math.max(1, viewer.scrollHeight));
+  viewer.scrollTop = state.hist.fwd.pop() * viewer.scrollHeight;
+  updateNavButtons();
+}
+function updateNavButtons() {
+  $("#btnNavBack").disabled = !state.hist.back.length;
+  $("#btnNavFwd").disabled = !state.hist.fwd.length;
 }
 
 /* ------------------------------- Zoom ----------------------------------- */
@@ -315,6 +409,7 @@ function buildThumbs() {
     t.addEventListener("click", (e) => {
       const act = e.target.dataset && e.target.dataset.act;
       if (act) { e.stopPropagation(); pageAction(entry.id, act); return; }
+      pushHistory();
       gotoPage(state.pages.indexOf(pageById(entry.id)) + 1);
     });
     thumbsEl.appendChild(t);
@@ -385,6 +480,7 @@ function rotatePage(entry, delta) {
   const newRot = rotTotal(entry);
   remapAnnotsForRotation(entry, oldRot, newRot);
   setDirty();
+  entry._linksDone = false; // Link-Positionen hängen an der Drehung
   if (entry._el) {
     entry._rendered = false;
     sizePageDom(entry, entry._el, vp1(entry));
@@ -1482,7 +1578,12 @@ function wireEvents() {
   $("#btnFitWidth").addEventListener("click", fitWidth);
   $("#btnFitPage").addEventListener("click", fitPage);
 
-  $("#inpPage").addEventListener("change", (e) => gotoPage(clamp(+e.target.value || 1, 1, state.pages.length)));
+  $("#inpPage").addEventListener("change", (e) => {
+    pushHistory();
+    gotoPage(clamp(+e.target.value || 1, 1, state.pages.length));
+  });
+  $("#btnNavBack").addEventListener("click", goBack);
+  $("#btnNavFwd").addEventListener("click", goForward);
 
   let searchTimer = null;
   $("#inpSearch").addEventListener("input", (e) => {
@@ -1540,9 +1641,11 @@ function wireEvents() {
       else if (k === "-") { e.preventDefault(); zoomStep(-1); }
       return;
     }
+    if (e.altKey && e.key === "ArrowLeft") { e.preventDefault(); goBack(); return; }
+    if (e.altKey && e.key === "ArrowRight") { e.preventDefault(); goForward(); return; }
     if (typing) return;
 
-    const toolKeys = { v: "select", p: "pen", h: "highlight", l: "line", a: "arrow", r: "rect", e: "ellipse", t: "text", w: "whiteout", n: "note" };
+    const toolKeys ={ v: "select", p: "pen", h: "highlight", l: "line", a: "arrow", r: "rect", e: "ellipse", t: "text", w: "whiteout", n: "note" };
     const k = e.key.toLowerCase();
     // H mit aktiver Textauswahl = Auswahl markieren statt Werkzeugwechsel
     if (k === "h" && getSelectionInfo()) { e.preventDefault(); createTextmark("highlight"); return; }

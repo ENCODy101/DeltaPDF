@@ -21,6 +21,13 @@
       const p = doc.addPage([595, 842]);
       p.drawText("Hallo Welt Seite " + (i + 1), { x: 50, y: 700, size: 24, font: f });
     }
+    // Interner Verweis (wie EPLAN-Querverweis): Seite 1 → Seite 3
+    const linkDict = doc.context.obj({
+      Type: "Annot", Subtype: "Link",
+      Rect: [50, 640, 250, 720], Border: [0, 0, 0],
+      Dest: [doc.getPage(2).ref, PDFLib.PDFName.of("XYZ"), 0, 800, null],
+    });
+    doc.getPage(0).node.set(PDFLib.PDFName.of("Annots"), doc.context.obj([doc.context.register(linkDict)]));
     const bytes = await doc.save();
     const file = new File([bytes], "test.pdf", { type: "application/pdf" });
 
@@ -28,12 +35,29 @@
     await openFile(file, false);
     out("pages=" + state.pages.length);
 
-    // 3) Rendern abwarten
-    await new Promise((r) => setTimeout(r, 2500));
+    // 3) Rendern abwarten (Polling statt fixer Wartezeit — Headless-Timing schwankt)
     const e0 = state.pages[0];
+    for (let i = 0; i < 300 && !e0._rendered; i++) await new Promise((r) => setTimeout(r, 100));
+    // Link-Ebene wird nach dem Seiten-Render asynchron befüllt
+    for (let i = 0; i < 100 && !e0._el.querySelector(".linkLayer a"); i++) await new Promise((r) => setTimeout(r, 50));
     out("rendered=" + !!e0._rendered);
     out("spans=" + e0._el.querySelectorAll(".textLayer span").length);
     out("canvasW=" + e0._el.querySelector("canvas.pageCanvas").width);
+
+    // 3b) Link-Verfolgung + Rücksprung (Historie)
+    const linkEls = e0._el.querySelectorAll(".linkLayer a.pdfLink");
+    out("links=" + linkEls.length);
+    if (linkEls.length) {
+      linkEls[0].dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+      await new Promise((r) => setTimeout(r, 400));
+      updateCurrentPage();
+      out("afterLink=" + state.currentPage);
+      goBack();
+      await new Promise((r) => setTimeout(r, 100));
+      updateCurrentPage();
+      out("afterBack=" + state.currentPage);
+      out("histFwd=" + state.hist.fwd.length);
+    }
 
     // 4) Anmerkungen aller Typen setzen
     e0.annots.push({ id: "t1", type: "text", x: 60, y: 60, text: "Prüfung äöüß\nZeile 2", color: "#ff0000", size: 18 });
@@ -116,9 +140,13 @@
       const annotsArr = redoc.getPage(0).node.lookup(PDFLib.PDFName.of("Annots"));
       out("annotCount=" + (annotsArr ? annotsArr.size() : 0));
       if (annotsArr && annotsArr.size()) {
-        const dict = annotsArr.lookup(0);
-        out("noteContents=" + dict.lookup(PDFLib.PDFName.of("Contents")).decodeText());
-        out("noteSubtype=" + dict.lookup(PDFLib.PDFName.of("Subtype")).toString());
+        let noteDict = null;
+        for (let i = 0; i < annotsArr.size(); i++) {
+          const d = annotsArr.lookup(i);
+          const st = d.lookup(PDFLib.PDFName.of("Subtype"));
+          if (st && st.toString() === "/Text") noteDict = d;
+        }
+        out("noteContents=" + (noteDict ? noteDict.lookup(PDFLib.PDFName.of("Contents")).decodeText() : "KEINE"));
       }
       const re = await pdfjsLib.getDocument({ data: buf.slice() }).promise;
       out("reimportPages=" + re.numPages);

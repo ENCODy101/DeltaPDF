@@ -169,12 +169,26 @@ body.dragging #dropHint { display: flex; background: rgba(30,34,40,.92); z-index
 .textLayer span.hl { background: rgba(255,213,0,.55); border-radius: 2px; }
 .textLayer span.hl.hl-cur { background: rgba(255,140,0,.75); }
 
-svg.annotSvg { position: absolute; left: 0; top: 0; z-index: 3; overflow: visible; pointer-events: none; }
+.linkLayer {
+  position: absolute; left: 0; top: 0; z-index: 3;
+  transform-origin: 0 0; pointer-events: none;
+}
+.linkLayer a.pdfLink {
+  position: absolute; pointer-events: auto;
+  cursor: pointer; border-radius: 2px;
+}
+.linkLayer a.pdfLink:hover {
+  background: rgba(59,130,246,.16);
+  outline: 1px solid rgba(59,130,246,.55);
+}
+body:not(.tool-select) .linkLayer a.pdfLink { pointer-events: none; }
+
+svg.annotSvg { position: absolute; left: 0; top: 0; z-index: 4; overflow: visible; pointer-events: none; }
 svg.annotSvg .annot-el { pointer-events: visiblePainted; }
 body.tool-select svg.annotSvg .annot-el { cursor: move; }
 
 .annotHtml {
-  position: absolute; left: 0; top: 0; z-index: 4;
+  position: absolute; left: 0; top: 0; z-index: 5;
   transform-origin: 0 0; pointer-events: none;
 }
 .annotHtml .txtAnnot {
@@ -199,7 +213,7 @@ body:not(.tool-select) .annotHtml img.imgAnnot { pointer-events: none; }
 }
 body:not(.tool-select) .annotHtml .noteAnnot { pointer-events: none; }
 
-.hitLayer { position: absolute; inset: 0; z-index: 5; touch-action: none; }
+.hitLayer { position: absolute; inset: 0; z-index: 6; touch-action: none; }
 body.tool-select .hitLayer { display: none; }
 body.tool-pen .hitLayer, body.tool-highlight .hitLayer { cursor: crosshair; }
 body.tool-line .hitLayer, body.tool-arrow .hitLayer,
@@ -239,7 +253,7 @@ body.tool-note .hitLayer { cursor: copy; }
 }
 
 .selBox {
-  position: absolute; z-index: 6;
+  position: absolute; z-index: 7;
   border: 1.5px dashed var(--accent);
   pointer-events: none;
 }

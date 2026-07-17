@@ -12,8 +12,13 @@ alle Bibliotheken liegen lokal in `libs/`.
 
 ## Funktionen
 
-**Anzeigen**
+**Anzeigen & Navigieren**
 - Fortlaufendes Scrollen, Seitenminiaturansichten, Seitennavigation
+- **Link-Verfolgung**: interne PDF-Verweise (z. B. Kreuzverweise in
+  EPLAN-Schaltplänen) sind klickbar und springen exakt zur Zielposition;
+  externe URLs öffnen im Browser
+- **Sprung-Historie** mit Zurück/Vor (Alt+← / Alt+→) — wie in PDF-XChange;
+  auch Sprünge über Miniaturen und Seitenzahl-Eingabe landen in der Historie
 - Zoom (Strg+Mausrad, Buttons, An-Breite / Ganze-Seite), bis 600 %
 - Textauswahl und **Volltextsuche** mit Treffer-Hervorhebung und Navigation
 - Lazy Rendering — auch große Dokumente bleiben flüssig
@@ -47,6 +52,8 @@ alle Bibliotheken liegen lokal in `libs/`.
 | Kürzel | Funktion |
 |---|---|
 | `Strg+O` / `Strg+S` / `Strg+P` | Öffnen / Speichern / Drucken |
+| Klick auf Verweis | Link verfolgen (interne Ziele & URLs) |
+| `Alt+←` / `Alt+→` | Zurück / Vor in der Sprung-Historie |
 | `Strg+F` | Suchen (Enter = weiter, Shift+Enter = zurück) |
 | `Strg+Z` / `Strg+Y` | Rückgängig / Wiederholen |
 | `Strg+D` | Ausgewählte Anmerkung duplizieren |
@@ -83,4 +90,6 @@ prüft das Ergebnis inklusive Pixeltest des gerenderten Exports.
 
 - Kein Bearbeiten von vorhandenem PDF-Text (Workaround: Whiteout + Textfeld)
 - Kein OCR, kein Ausfüllen interaktiver AcroForm-Formulare
+- Interne Links funktionieren im Editor; im exportierten PDF werden ihre
+  Sprungziele nach Seiten-Umsortierung nicht neu verdrahtet
 - Passwortgeschützte PDFs: Öffnen mit Passwort ja, Export entfernt ggf. den Schutz nicht zuverlässig

@@ -9,7 +9,7 @@ if (-not (Test-Path $edge)) { $edge = 'C:\Program Files\Microsoft\Edge\Applicati
 $domFile = Join-Path $env:TEMP 'besterpdf_selftest_dom.html'
 $url = 'file:///' + ($root -replace '\\', '/') + '/selftest.html'
 
-& $edge --headless=new --disable-gpu --no-first-run --virtual-time-budget=25000 --dump-dom $url 2>$null |
+& $edge --headless=new --disable-gpu --no-first-run --virtual-time-budget=60000 --dump-dom $url 2>$null |
   Out-File -Encoding utf8 $domFile
 
 Write-Host "--- Testprotokoll ---"
