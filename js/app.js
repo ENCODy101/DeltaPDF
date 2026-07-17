@@ -1781,3 +1781,21 @@ setTool("select");
 wireEvents();
 updateUndoButtons();
 setStatus("PDF öffnen oder per Drag & Drop hierher ziehen.");
+
+/* Autostart: ?open=<url> — der Windows-Launcher (windows/launcher.ps1) serviert
+   die angeklickte PDF über den lokalen Mini-Server und öffnet diese Seite. */
+(async () => {
+  const params = new URLSearchParams(location.search);
+  const openUrl = params.get("open");
+  if (!openUrl) return;
+  try {
+    setStatus("Lade Dokument …");
+    const resp = await fetch(openUrl);
+    if (!resp.ok) throw new Error("HTTP " + resp.status);
+    const bytes = new Uint8Array(await resp.arrayBuffer());
+    const name = params.get("name") || "dokument.pdf";
+    await openFile(new File([bytes], name, { type: "application/pdf" }), false);
+  } catch (err) {
+    setStatus("Automatisches Öffnen fehlgeschlagen: " + err.message);
+  }
+})();

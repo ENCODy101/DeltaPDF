@@ -10,6 +10,30 @@ Einfach **`index.html` doppelklicken** — läuft komplett offline im Browser
 (Edge/Chrome/Firefox). Kein Server, kein Build, keine Internetverbindung nötig;
 alle Bibliotheken liegen lokal in `libs/`.
 
+## Als Standard-App für PDFs in Windows
+
+Einmalig registrieren (pro Benutzer, kein Admin nötig):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windows\install-standardapp.ps1
+```
+
+Danach den letzten Schritt bestätigen — Windows erlaubt das aus
+Sicherheitsgründen nur per Benutzerklick:
+**Rechtsklick auf eine PDF → „Öffnen mit“ → „Andere App auswählen“ →
+BESTER PDF Editor → „Immer“.**
+(Alternativ: Einstellungen → Apps → Standard-Apps → BESTER PDF Editor.)
+
+Ab dann öffnet ein Doppelklick auf jede PDF den Editor mit genau dieser Datei.
+Technisch startet `windows\launch-hidden.vbs` unsichtbar den
+`windows\launcher.ps1`, der einen Mini-Webserver nur auf `127.0.0.1` hochzieht
+(freier Port ab 8420), App + PDF ausliefert und den Standardbrowser öffnet.
+Der Server liefert ausschließlich Dateien aus dem Projektordner plus die
+angeklickte PDF und beendet sich nach 5 Minuten Leerlauf von selbst — die
+geöffnete Seite läuft danach unabhängig weiter.
+
+Rückgängig machen: `powershell -ExecutionPolicy Bypass -File windows\uninstall-standardapp.ps1`
+
 ## Funktionen
 
 **Anzeigen & Navigieren**
