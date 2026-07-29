@@ -33,10 +33,12 @@
     <button class="tb-btn tool-btn" data-tool="rect" title="Rechteck (R)"><i class="ic" data-icon="rect"></i><span>Rechteck</span></button>
     <button class="tb-btn tool-btn" data-tool="ellipse" title="Ellipse (E)"><i class="ic" data-icon="ellipse"></i><span>Ellipse</span></button>
     <button class="tb-btn tool-btn" data-tool="text" title="Textfeld (T)"><i class="ic" data-icon="text"></i><span>Text</span></button>
+    <button class="tb-btn tool-btn" data-tool="textbox" title="Textbox: Bereich aufziehen und Absatztext eintippen (X)"><i class="ic" data-icon="textbox"></i><span>Textbox</span></button>
     <button class="tb-btn tool-btn" data-tool="textedit" title="Vorhandenen PDF-Text bearbeiten (B)"><i class="ic" data-icon="text-edit"></i><span>Bearbeiten</span></button>
     <button class="tb-btn tool-btn" data-tool="note" title="Notiz anheften (N)"><i class="ic" data-icon="note"></i><span>Notiz</span></button>
     <button class="tb-btn tool-btn" data-tool="whiteout" title="Abdecken / Whiteout (W)"><i class="ic" data-icon="whiteout"></i><span>Abdecken</span></button>
     <button id="btnImage" class="tb-btn" title="Bild / Stempel einfügen"><i class="ic" data-icon="image"></i><span>Bild</span></button>
+    <button id="btnSign" class="tb-btn" title="Signatur einfügen"><i class="ic" data-icon="signature"></i><span>Signatur</span></button>
   </div>
 
   <div class="tb-sep"></div>
@@ -93,6 +95,7 @@
   </div>
 
   <div class="tb-group">
+    <button id="btnAI" class="tb-btn" title="Claude-Assistent"><i class="ic" data-icon="ai"></i><span>Claude</span></button>
     <button id="btnHelp" class="tb-btn" title="Tastenkürzel &amp; Hilfe"><i class="ic" data-icon="help"></i></button>
   </div>
 </header>
@@ -111,10 +114,63 @@
         <h1>BESTER PDF Editor</h1>
         <p>PDF-Datei hierher ziehen — oder</p>
         <button id="btnOpen2" class="big-btn">PDF öffnen</button>
-        <p class="dz-sub">Anmerkungen · Textfelder · Notizen · Whiteout · Bilder · Seiten verwalten · Zusammenführen · Volltextsuche · Querverweise mit Rücksprung · Drucken — vollständig lokal, keine Cloud.</p>
+        <p class="dz-sub">Anmerkungen · Textfelder · Notizen · Whiteout · Bilder · Seiten verwalten · Zusammenführen · Volltextsuche · Querverweise mit Rücksprung · Drucken · Claude-Assistent (optional) — lokal, KI-Funktionen nur bei hinterlegtem Schlüssel.</p>
       </div>
     </div>
   </div>
+
+  <aside id="aiPanel" hidden>
+    <div id="aiHead">
+      <i class="ic ic-s" data-icon="ai"></i>
+      <span>Claude-Assistent</span>
+      <span class="ai-spacer"></span>
+      <button id="btnAISettings" class="tb-btn" title="Einstellungen &amp; API-Schlüssel"><i class="ic ic-s" data-icon="gear"></i></button>
+      <button id="btnAIClose" class="tb-btn" title="Panel schließen">✕</button>
+    </div>
+
+    <div id="aiNoKey" class="ai-notice" hidden>
+      <p>Für den Assistenten wird ein Anthropic-API-Schlüssel benötigt.</p>
+      <p class="ai-dim">Der Dokumenttext wird zur Verarbeitung an Anthropic gesendet. Der Schlüssel wird lokal verschlüsselt gespeichert.</p>
+      <button id="btnAISetup" class="big-btn">API-Schlüssel hinterlegen</button>
+    </div>
+
+    <div id="aiBody" hidden>
+      <div id="aiToolbar">
+        <label class="ai-field" title="Was Claude als Kontext bekommt">
+          <select id="aiContext">
+            <option value="doc">Ganzes Dokument</option>
+            <option value="page">Aktuelle Seite</option>
+            <option value="selection">Auswahl</option>
+            <option value="none">Kein Kontext</option>
+          </select>
+        </label>
+        <label class="ai-field" title="Modell">
+          <select id="aiModel">
+            <option value="claude-sonnet-5">Sonnet 5 · ausgewogen</option>
+            <option value="claude-haiku-4-5-20251001">Haiku 4.5 · schnell</option>
+            <option value="claude-opus-4-8">Opus 4.8 · stark</option>
+          </select>
+        </label>
+      </div>
+
+      <div id="aiChips">
+        <button class="ai-chip" data-prompt="Fasse dieses Dokument in einigen prägnanten Stichpunkten zusammen.">Zusammenfassen</button>
+        <button class="ai-chip" data-prompt="Worum geht es in diesem Dokument? Antworte in 2–3 Sätzen.">Worum geht es?</button>
+        <button class="ai-chip" data-prompt="Nenne die wichtigsten Kernpunkte, Fristen, Beträge und Namen aus dem Dokument als Liste.">Kernpunkte</button>
+        <button class="ai-chip ai-chip-sel" data-action="improve">Auswahl verbessern</button>
+        <button class="ai-chip ai-chip-sel" data-action="translate">Auswahl übersetzen</button>
+      </div>
+
+      <div id="aiMessages"></div>
+
+      <div id="aiInputRow">
+        <textarea id="aiInput" rows="1" placeholder="Frage zum Dokument … (Enter senden, Shift+Enter = Zeile)"></textarea>
+        <button id="aiSend" class="tb-btn tb-primary" title="Senden (Enter)"><i class="ic ic-s" data-icon="send"></i></button>
+        <button id="aiStop" class="tb-btn" title="Abbrechen" hidden><i class="ic ic-s" data-icon="stop"></i></button>
+      </div>
+      <div id="aiFoot"><span id="aiUsage"></span></div>
+    </div>
+  </aside>
 </div>
 
 <footer id="statusbar">
@@ -144,12 +200,14 @@
     <tr><td><kbd>Strg</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd></td><td>Rückgängig / Wiederholen</td></tr>
     <tr><td><kbd>Strg</kbd>+<kbd>D</kbd></td><td>Ausgewählte Anmerkung duplizieren</td></tr>
     <tr><td><kbd>Strg</kbd>+<kbd>+</kbd> / <kbd>−</kbd></td><td>Zoom</td></tr>
-    <tr><td><kbd>V P H L A R E T B N W</kbd></td><td>Werkzeug wählen</td></tr>
+    <tr><td><kbd>V P H L A R E T X B N W</kbd></td><td>Werkzeug wählen</td></tr>
     <tr><td>Bearbeiten-Werkzeug + Klick auf Textzeile</td><td>Vorhandenen PDF-Text ersetzen</td></tr>
     <tr><td>Miniatur ziehen</td><td>Seite per Drag &amp; Drop umsortieren</td></tr>
     <tr><td>Klick auf Verweis</td><td>Link verfolgen (z.&nbsp;B. Kreuzverweise in E-Plänen)</td></tr>
     <tr><td><kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>→</kbd></td><td>Zurück / Vor in der Sprung-Historie</td></tr>
     <tr><td>Text auswählen</td><td>Quick-Menü: Markieren, Unter-/Durchstreichen, Kopieren</td></tr>
+    <tr><td>Claude-Button</td><td>KI-Assistent: Dokument zusammenfassen, Fragen, Text einfügen (API-Schlüssel nötig)</td></tr>
+    <tr><td>Signatur-Button</td><td>Unterschrift zeichnen/tippen/importieren, speichern und platzieren</td></tr>
     <tr><td><kbd>Entf</kbd></td><td>Ausgewählte Anmerkung löschen</td></tr>
     <tr><td><kbd>F2</kbd> / Doppelklick</td><td>Textfeld oder Notiz bearbeiten</td></tr>
     <tr><td><kbd>Pfeiltasten</kbd> (+<kbd>Shift</kbd>)</td><td>Ausgewählte Anmerkung verschieben</td></tr>
@@ -158,6 +216,65 @@
   <form method="dialog"><button class="big-btn">Schließen</button></form>
 </dialog>
 
+<dialog id="aiSettingsDlg">
+  <h2>Claude-Assistent</h2>
+  <p class="ai-dim">Der Assistent sendet Dokumenttext zur Verarbeitung an Anthropic. Der API-Schlüssel wird lokal betriebssystem-verschlüsselt gespeichert und verlässt deinen Rechner nur bei Anfragen an die Anthropic-API.</p>
+  <label class="ai-set-label">Anthropic API-Schlüssel
+    <input type="password" id="aiKeyInput" placeholder="sk-ant-…" autocomplete="off" spellcheck="false">
+  </label>
+  <p id="aiKeyState" class="ai-dim"></p>
+  <p class="ai-dim"><a href="#" id="aiKeyLink">Schlüssel bei Anthropic erstellen →</a></p>
+  <div class="ai-set-actions">
+    <button id="aiKeySave" class="big-btn">Speichern</button>
+    <button id="aiKeyClear" class="tb-btn">Schlüssel entfernen</button>
+    <button id="aiSetClose" class="tb-btn">Schließen</button>
+  </div>
+</dialog>
+
+<dialog id="signDlg">
+  <h2>Signatur einfügen</h2>
+  <div class="sign-tabs">
+    <button class="sign-tab active" data-mode="draw">Zeichnen</button>
+    <button class="sign-tab" data-mode="type">Tippen</button>
+    <button class="sign-tab" data-mode="image">Bild</button>
+  </div>
+
+  <div class="sign-pane" data-pane="draw">
+    <canvas id="signCanvas" width="500" height="180"></canvas>
+    <div class="sign-row">
+      <label class="tb-field" title="Farbe"><input type="color" id="signColor" value="#0b3d91"></label>
+      <span class="ai-dim">Mit der Maus unterschreiben</span>
+      <span class="sign-spacer"></span>
+      <button id="signClear" class="tb-btn">Löschen</button>
+    </div>
+  </div>
+
+  <div class="sign-pane" data-pane="type" hidden>
+    <input type="text" id="signTypeInput" placeholder="Name eingeben …" autocomplete="off">
+    <div id="signTypePreview" class="sign-preview"></div>
+    <label class="tb-field" title="Farbe"><input type="color" id="signTypeColor" value="#0b3d91"></label>
+  </div>
+
+  <div class="sign-pane" data-pane="image" hidden>
+    <p class="ai-dim">PNG/JPG mit der Unterschrift wählen (transparenter Hintergrund empfohlen).</p>
+    <button id="signPickImg" class="tb-btn">Bilddatei wählen …</button>
+    <div id="signImgPreview" class="sign-preview"></div>
+  </div>
+
+  <div id="signSaved" hidden>
+    <div class="sign-saved-head">Gespeicherte Signaturen</div>
+    <div id="signSavedList"></div>
+  </div>
+
+  <div class="sign-actions">
+    <button id="signPlace" class="big-btn">Platzieren</button>
+    <label class="sign-save-toggle"><input type="checkbox" id="signSaveChk" checked> Für später speichern</label>
+    <span class="sign-spacer"></span>
+    <button id="signClose" class="tb-btn">Schließen</button>
+  </div>
+</dialog>
+
+<input type="file" id="fileSignImg" accept="image/png,image/jpeg" hidden>
 <input type="file" id="fileOpen" accept="application/pdf,.pdf" hidden>
 <input type="file" id="fileMerge" accept="application/pdf,.pdf" hidden>
 <input type="file" id="fileImage" accept="image/png,image/jpeg" hidden>
@@ -166,5 +283,7 @@
 <script src="libs/pdf.min.js"></script>
 <script src="libs/pdf-lib.min.js"></script>
 <script src="js/app.js"></script>
+<script src="js/claude.js"></script>
+<script src="js/signature.js"></script>
 </body>
 </html>

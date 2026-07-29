@@ -1,8 +1,9 @@
 /* BESTER PDF Editor — Electron-Hauptprozess */
 "use strict";
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require("electron");
+const { app, BrowserWindow, Menu, dialog, ipcMain, shell, safeStorage } = require("electron");
 const path = require("path");
 const fs = require("fs");
+const https = require("https");
 
 const SMOKETEST = process.env.BESTER_SMOKETEST === "1";
 
@@ -71,6 +72,9 @@ function createWindow(pdfPath) {
             "tools=" + document.querySelectorAll(".tool-btn").length,
             "dirty=" + window.__isDirty,
             "saveFn=" + (typeof saveAll),
+            "aiBtn=" + !!document.getElementById("btnAI"),
+            "aiPanel=" + !!document.getElementById("aiPanel"),
+            "claudeApi=" + !!window.claudeAPI,
           ].join(" | ");
         })()`);
         console.log("SMOKETEST| " + result);
@@ -114,6 +118,7 @@ ipcMain.handle("get-open-file", (e) => {
     return {
       name: path.basename(win.pdfPath),
       dir: path.dirname(win.pdfPath),
+      path: win.pdfPath,
       data,
     };
   } catch (err) {
@@ -123,23 +128,175 @@ ipcMain.handle("get-open-file", (e) => {
 
 ipcMain.handle("save-pdf", async (e, payload) => {
   const win = BrowserWindow.fromWebContents(e.sender);
+  const writeTo = (fp) => {
+    try {
+      fs.writeFileSync(fp, Buffer.from(payload.bytes));
+      return { ok: true, path: fp, name: path.basename(fp), dir: path.dirname(fp) };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  };
+
+  // Ist die Originaldatei bekannt: Überschreiben anbieten, statt immer eine Kopie
+  // zu erzwingen.
+  if (payload.originalPath && fs.existsSync(payload.originalPath)) {
+    const choice = await dialog.showMessageBox(win, {
+      type: "question",
+      title: "PDF speichern",
+      message: "Änderungen speichern",
+      detail: `Möchtest du das Original überschreiben?\n\n${payload.originalPath}`,
+      buttons: ["Original überschreiben", "Als Kopie speichern …", "Abbrechen"],
+      defaultId: 0, cancelId: 2, noLink: true,
+    });
+    if (choice.response === 2) return { ok: false, canceled: true };
+    if (choice.response === 0) return writeTo(payload.originalPath);
+    // response 1 → weiter zum "Speichern unter"-Dialog
+  }
+
   const def = payload.defaultDir
     ? path.join(payload.defaultDir, payload.suggestedName)
     : payload.suggestedName;
   const r = await dialog.showSaveDialog(win, {
-    title: "PDF speichern",
+    title: "PDF speichern unter",
     defaultPath: def,
     filters: [{ name: "PDF-Dokument", extensions: ["pdf"] }],
   });
   if (r.canceled || !r.filePath) return { ok: false, canceled: true };
+  return writeTo(r.filePath);
+});
+
+ipcMain.handle("open-external", (e, url) => {
+  if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+});
+
+/* ---------------- Claude-Assistent ---------------- */
+// Alle Anthropic-Aufrufe laufen hier im Hauptprozess. Der API-Key bleibt damit
+// aus dem Renderer heraus, und es gibt keine CORS-Probleme. Netzzugriff nur,
+// wenn der Nutzer bewusst einen Key hinterlegt hat (Opt-in).
+
+const KEY_FILE = () => path.join(app.getPath("userData"), "claude-key.enc");
+
+function readKey() {
   try {
-    fs.writeFileSync(r.filePath, Buffer.from(payload.bytes));
-    return { ok: true, path: r.filePath };
+    if (!fs.existsSync(KEY_FILE())) return null;
+    const buf = fs.readFileSync(KEY_FILE());
+    if (safeStorage.isEncryptionAvailable()) return safeStorage.decryptString(buf);
+    // Fallback (z. B. Linux ohne Keyring): unverschlüsselt mit Marker
+    const s = buf.toString("utf8");
+    return s.startsWith("plain:") ? s.slice(6) : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+ipcMain.handle("claude:keyStatus", () => ({ hasKey: !!readKey() }));
+
+ipcMain.handle("claude:setKey", (e, key) => {
+  key = String(key || "").trim();
+  if (!key) return { ok: false, error: "Leerer Schlüssel" };
+  try {
+    const data = safeStorage.isEncryptionAvailable()
+      ? safeStorage.encryptString(key)
+      : Buffer.from("plain:" + key, "utf8");
+    fs.writeFileSync(KEY_FILE(), data);
+    return { ok: true };
   } catch (err) {
     return { ok: false, error: err.message };
   }
 });
 
-ipcMain.handle("open-external", (e, url) => {
-  if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+ipcMain.handle("claude:clearKey", () => {
+  try { fs.rmSync(KEY_FILE(), { force: true }); } catch (err) { }
+  return { ok: true };
+});
+
+// Laufende Streams je reqId, damit der Renderer abbrechen kann.
+const activeReqs = new Map();
+
+ipcMain.on("claude:abort", (e, reqId) => {
+  const req = activeReqs.get(reqId);
+  if (req) { try { req.destroy(); } catch (err) { } activeReqs.delete(reqId); }
+});
+
+ipcMain.handle("claude:chat", (e, payload) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  const reqId = payload && payload.reqId;
+  const key = readKey();
+  if (!key) return { ok: false, error: "Kein API-Schlüssel hinterlegt." };
+
+  const body = JSON.stringify({
+    model: payload.model || "claude-sonnet-5",
+    max_tokens: payload.maxTokens || 2048,
+    system: payload.system,
+    messages: payload.messages,
+    stream: true,
+  });
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const settle = (r) => { if (settled) return; settled = true; activeReqs.delete(reqId); resolve(r); };
+    const usage = { input_tokens: 0, output_tokens: 0 };
+
+    const req = https.request({
+      hostname: "api.anthropic.com",
+      path: "/v1/messages",
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": key,
+        "anthropic-version": "2023-06-01",
+        "content-length": Buffer.byteLength(body),
+      },
+    }, (res) => {
+      let raw = "";        // Fehlertext bei Nicht-200
+      let buf = "";        // SSE-Zeilenpuffer
+      const send = (ch, data) => { if (win && !win.isDestroyed()) win.webContents.send(ch, data); };
+
+      if (res.statusCode !== 200) {
+        res.on("data", (c) => { raw += c; });
+        res.on("end", () => {
+          let msg = `HTTP ${res.statusCode}`;
+          try { const j = JSON.parse(raw); if (j.error && j.error.message) msg = j.error.message; } catch (err) { }
+          settle({ ok: false, error: msg });
+        });
+        return;
+      }
+
+      res.setEncoding("utf8");
+      res.on("data", (chunk) => {
+        buf += chunk;
+        let nl;
+        while ((nl = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, nl).trim();
+          buf = buf.slice(nl + 1);
+          if (!line.startsWith("data:")) continue;
+          const jsonStr = line.slice(5).trim();
+          if (!jsonStr || jsonStr === "[DONE]") continue;
+          let evt;
+          try { evt = JSON.parse(jsonStr); } catch (err) { continue; }
+          if (evt.type === "content_block_delta" && evt.delta && evt.delta.type === "text_delta") {
+            send("claude:delta", { reqId, text: evt.delta.text });
+          } else if (evt.type === "message_start" && evt.message && evt.message.usage) {
+            usage.input_tokens = evt.message.usage.input_tokens || 0;
+          } else if (evt.type === "message_delta" && evt.usage) {
+            usage.output_tokens = evt.usage.output_tokens || usage.output_tokens;
+          } else if (evt.type === "error") {
+            send("claude:error", { reqId, error: (evt.error && evt.error.message) || "Streamfehler" });
+          }
+        }
+      });
+      res.on("end", () => settle({ ok: true, usage }));
+    });
+
+    req.on("error", (err) => {
+      // Vom Renderer ausgelöster Abbruch (req.destroy) ist kein echter Fehler.
+      settle({ ok: false, error: err.message, aborted: req.destroyed });
+    });
+    // Fallback: destroy() feuert nicht immer "error" — sonst hinge das Promise.
+    req.on("close", () => settle({ ok: false, aborted: true, error: "Abgebrochen" }));
+
+    activeReqs.set(reqId, req);
+    req.write(body);
+    req.end();
+  });
 });
