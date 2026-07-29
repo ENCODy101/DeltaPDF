@@ -59,6 +59,18 @@ $exe = "$dist\BESTER-PDF-Editor.exe"
   --set-icon (Join-Path $root "electron\icon.ico")
 if ($LASTEXITCODE -ne 0) { throw "rcedit fehlgeschlagen" }
 
+# Windows cached den Anzeigenamen ("Oeffnen mit", Standard-Apps) im MuiCache.
+# Ohne Bereinigung bleibt der alte Electron-Name haengen, obwohl die EXE-
+# Metadaten korrekt sind. Stale Eintraege fuer genau diese EXE entfernen,
+# damit Windows den Namen frisch aus den Ressourcen liest.
+$mui = "HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache"
+if (Test-Path $mui) {
+  foreach ($suffix in ".FriendlyAppName", ".ApplicationCompany") {
+    try { Remove-ItemProperty -Path $mui -Name "$exe$suffix" -ErrorAction Stop } catch {}
+  }
+  Write-Host "MuiCache-Anzeigename zurueckgesetzt."
+}
+
 Write-Host ""
 Write-Host "Fertig: $dist\BESTER-PDF-Editor.exe" -ForegroundColor Green
 Write-Host "Dateizuordnung aktualisieren: windows\install-standardapp.ps1 erneut ausfuehren."

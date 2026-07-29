@@ -19,6 +19,7 @@ const state = {
   fontSize: 16,
   docName: "dokument.pdf",
   docDir: null,       // Ursprungsordner (nur Electron) — Vorgabe beim Speichern
+  docPath: null,      // Voller Pfad der geöffneten Datei (nur Electron) — Ziel beim Überschreiben
   sel: null,          // {pageId, annotId}
   undo: [], redo: [],
   query: "",
@@ -37,6 +38,7 @@ const $$ = (s) => [...document.querySelectorAll(s)];
 const deep = (o) => JSON.parse(JSON.stringify(o));
 const norm360 = (r) => ((r % 360) + 360) % 360;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ZWSP = "​"; // Nullbreiten-Leerzeichen: Platzhalter für den Cursor in leeren Rich-Text-Spans
 
 const viewer = $("#viewer");
 const thumbsEl = $("#thumbs");
@@ -56,6 +58,7 @@ const ICONS = {
   rect: '<rect x="4" y="6" width="16" height="12" rx="1.5"/>',
   ellipse: '<ellipse cx="12" cy="12" rx="8.5" ry="6"/>',
   text: '<path d="M5 7V5h14v2"/><path d="M12 5v14"/><path d="M9 19h6"/>',
+  textbox: '<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M7 9.5h10M7 12.5h10M7 15.5h6"/>',
   "text-edit": '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z"/>',
   note: '<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
   whiteout: '<path d="M4 5h16M4 9h10"/><rect x="9" y="12" width="12" height="8" rx="1.5" fill="currentColor" opacity="0.85"/>',
@@ -69,6 +72,11 @@ const ICONS = {
   "fit-width": '<path d="m7 8-4 4 4 4"/><path d="m17 8 4 4-4 4"/><path d="M3 12h18"/>',
   "fit-page": '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.3 9.2a2.8 2.8 0 1 1 4.2 2.4c-.9.5-1.5 1.1-1.5 2.1"/><path d="M12 17h.01"/>',
+  ai: '<path d="M12 3l1.9 4.6L18.5 9.5 13.9 11.4 12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
+  send: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+  signature: '<path d="M3 17c2.5 0 3.5-8 5.5-8s1 6 2.8 6 1.8-3.5 3.7-3.5c1.2 0 1.8.8 3 .8"/><path d="M2 21h20"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
   "chev-up": '<path d="m6 15 6-6 6 6"/>',
   "chev-down": '<path d="m6 9 6 6 6-6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -119,7 +127,7 @@ async function appendPagesFromSource(srcIdx) {
   }
 }
 
-async function openFile(file, merge) {
+async function openFile(file, merge, srcPath) {
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (!merge) resetState();
@@ -127,6 +135,11 @@ async function openFile(file, merge) {
     await appendPagesFromSource(srcIdx);
     if (!merge) {
       state.docName = file.name;
+      // Vollen Pfad merken (Electron), damit Speichern das Original überschreiben kann:
+      // explizit übergeben (Auto-Öffnen) oder aus der Datei ermitteln (Dialog/Drag&Drop).
+      let p = srcPath || null;
+      if (!p && window.electronAPI && window.electronAPI.getPathForFile) p = window.electronAPI.getPathForFile(file);
+      if (p) { state.docPath = p; state.docDir = p.replace(/[\\/][^\\/]*$/, ""); }
       document.body.classList.add("has-doc");
       $("#stDoc").textContent = file.name;
       document.title = file.name + " — BESTER PDF Editor";
@@ -148,6 +161,7 @@ function resetState() {
   state.dirty = false; state.currentPage = 1;
   state.hist = { back: [], fwd: [] };
   state.linkFocus = null;
+  state.docDir = null; state.docPath = null;
   $("#inpSearch").value = ""; $("#searchInfo").textContent = "";
 }
 
@@ -721,7 +735,7 @@ function remapAnnotsForRotation(entry, oldRot, newRot) {
       const c1 = m(a.x, a.y), c2 = m(a.x + a.w, a.y + a.h);
       a.x = Math.min(c1[0], c2[0]); a.y = Math.min(c1[1], c2[1]);
       a.w = Math.abs(c2[0] - c1[0]); a.h = Math.abs(c2[1] - c1[1]);
-    } else if (a.type === "image" || a.type === "textedit") {
+    } else if (a.type === "image" || a.type === "textedit" || a.type === "textbox") {
       const c = m(a.x + a.w / 2, a.y + a.h / 2); // Größe/Ausrichtung behalten, Mitte neu
       a.x = c[0] - a.w / 2; a.y = c[1] - a.h / 2;
     } else if (a.type === "text" || a.type === "note") {
@@ -755,26 +769,28 @@ async function addBlankPage() {
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 
 function svgForAnnot(a) {
-  const common = `class="annot-el" data-id="${a.id}" fill="none" stroke-linecap="round" stroke-linejoin="round"`;
+  const common = `class="annot-el" data-id="${a.id}" stroke-linecap="round" stroke-linejoin="round"`;
   switch (a.type) {
     case "path": {
       if (!a.points.length) return "";
       const d = "M " + a.points.map((p) => `${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(" L ");
       const extra = a.blend ? `style="mix-blend-mode:multiply" stroke-opacity="${a.opacity}"` : "";
-      return `<path ${common} d="${d}" stroke="${esc(a.color)}" stroke-width="${a.width}" ${extra}/>`;
+      return `<path ${common} fill="none" d="${d}" stroke="${esc(a.color)}" stroke-width="${a.width}" ${extra}/>`;
     }
     case "line":
-      return `<line ${common} x1="${a.x1}" y1="${a.y1}" x2="${a.x2}" y2="${a.y2}" stroke="${esc(a.color)}" stroke-width="${a.width}"/>`;
+      return `<line ${common} fill="none" x1="${a.x1}" y1="${a.y1}" x2="${a.x2}" y2="${a.y2}" stroke="${esc(a.color)}" stroke-width="${a.width}"/>`;
     case "arrow": {
       const h = arrowHead(a);
-      return `<path ${common} d="M ${a.x1} ${a.y1} L ${a.x2} ${a.y2} M ${a.x2} ${a.y2} L ${h[0].x} ${h[0].y} M ${a.x2} ${a.y2} L ${h[1].x} ${h[1].y}" stroke="${esc(a.color)}" stroke-width="${a.width}"/>`;
+      return `<path ${common} fill="none" d="M ${a.x1} ${a.y1} L ${a.x2} ${a.y2} M ${a.x2} ${a.y2} L ${h[0].x} ${h[0].y} M ${a.x2} ${a.y2} L ${h[1].x} ${h[1].y}" stroke="${esc(a.color)}" stroke-width="${a.width}"/>`;
     }
     case "rect":
-      return `<rect ${common} x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" stroke="${esc(a.color)}" stroke-width="${a.width}"/>`;
+      return `<rect ${common} fill="none" x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" stroke="${esc(a.color)}" stroke-width="${a.width}"/>`;
     case "ellipse":
-      return `<ellipse ${common} cx="${a.x + a.w / 2}" cy="${a.y + a.h / 2}" rx="${a.w / 2}" ry="${a.h / 2}" stroke="${esc(a.color)}" stroke-width="${a.width}"/>`;
+      return `<ellipse ${common} fill="none" cx="${a.x + a.w / 2}" cy="${a.y + a.h / 2}" rx="${a.w / 2}" ry="${a.h / 2}" stroke="${esc(a.color)}" stroke-width="${a.width}"/>`;
     case "whiteout":
       return `<rect ${common} x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" fill="#ffffff" stroke="#d5d5d5" stroke-width="0.5"/>`;
+    case "textbox":
+      return `<rect ${common} fill="none" x="${a.x}" y="${a.y}" width="${a.w}" height="${Math.max(a.h, a._h || 0)}" stroke="#9ca3af" stroke-width="0.75" stroke-dasharray="4 3"/>`;
     case "textmark": {
       let inner = "";
       for (const r of a.rects) {
@@ -799,6 +815,75 @@ function arrowHead(a) {
   const ang = Math.atan2(dy, dx);
   const mk = (da) => ({ x: a.x2 - hl * Math.cos(ang + da), y: a.y2 - hl * Math.sin(ang + da) });
   return [mk(0.5), mk(-0.5)];
+}
+
+/* Textbox-Inhalt in eine flache Run-Liste [{text, size}] zerlegen. "\n" markiert
+   harte Zeilenumbrüche. Basis ist a.size; einzelne <span style="font-size:Npx">
+   (aus der Rich-Text-Bearbeitung) überschreiben die Größe abschnittsweise.
+   Ohne a.html (einfache/alte Box) wird der reine Text mit Basisgröße genutzt. */
+function tbRuns(a) {
+  const base = a.size;
+  if (a.html == null) return [{ text: a.text || "", size: base }];
+  const root = document.createElement("div");
+  root.innerHTML = a.html;
+  const runs = [];
+  const endsNL = () => runs.length && /\n$/.test(runs[runs.length - 1].text);
+  const walk = (node, size) => {
+    for (const child of node.childNodes) {
+      if (child.nodeType === 3) {
+        const t = child.nodeValue.split(ZWSP).join("");
+        if (t) runs.push({ text: t, size });
+      } else if (child.nodeType === 1) {
+        const tag = child.tagName.toLowerCase();
+        if (tag === "br") { runs.push({ text: "\n", size }); continue; }
+        let s = size;
+        const fs = child.style && child.style.fontSize;
+        if (fs && /px$/.test(fs)) { const v = parseFloat(fs); if (v > 0) s = v; }
+        const block = tag === "div" || tag === "p";
+        if (block && runs.length && !endsNL()) runs.push({ text: "\n", size: s });
+        walk(child, s);
+        if (block && !endsNL()) runs.push({ text: "\n", size: s });
+      }
+    }
+  };
+  walk(root, base);
+  if (runs.length && runs[runs.length - 1].text === "\n") runs.pop();
+  return runs;
+}
+
+/* Run-Liste auf eine feste Breite umbrechen (greedy, gemischte Größen). Gibt Zeilen
+   {segs:[{text,size}], height, ascent} zurück. measure(text,size) liefert die Breite
+   in denselben Einheiten wie maxWidth. Zeilenhöhe richtet sich nach der größten
+   Schrift der Zeile; leere Zeilen nutzen die Basisgröße. */
+function layoutRichRuns(runs, baseSize, maxWidth, measure) {
+  const tokens = [];
+  for (const run of runs) {
+    const parts = run.text.split("\n");
+    for (let i = 0; i < parts.length; i++) {
+      if (i > 0) tokens.push({ br: true });
+      for (const w of parts[i].split(/(\s+)/)) {
+        if (w) tokens.push({ text: w, size: run.size, space: /^\s+$/.test(w) });
+      }
+    }
+  }
+  const lines = [];
+  let segs = [], lineW = 0, maxSize = 0;
+  const flush = () => {
+    lines.push({ segs, height: (maxSize || baseSize) * 1.25, ascent: (maxSize || baseSize) });
+    segs = []; lineW = 0; maxSize = 0;
+  };
+  for (const tk of tokens) {
+    if (tk.br) { flush(); continue; }
+    if (tk.space && segs.length === 0) continue; // kein führendes Leerzeichen
+    const w = measure(tk.text, tk.size);
+    if (!tk.space && segs.length && lineW + w > maxWidth) flush();
+    if (tk.space && segs.length === 0) continue;
+    segs.push({ text: tk.text, size: tk.size });
+    lineW += w;
+    if (tk.size > maxSize) maxSize = tk.size;
+  }
+  flush();
+  return lines;
 }
 
 function renderAnnots(entry) {
@@ -834,6 +919,20 @@ function renderAnnots(entry) {
       d.textContent = a.text;
       html.appendChild(d);
       a._w = d.offsetWidth; a._h = d.offsetHeight;
+    } else if (a.type === "textbox") {
+      const d = document.createElement("div");
+      d.className = "txtAnnot tbAnnot";
+      d.dataset.id = a.id;
+      d.style.left = a.x + "px";
+      d.style.top = a.y + "px";
+      d.style.width = a.w + "px";
+      d.style.minHeight = a.h + "px";
+      d.style.fontSize = a.size + "px";
+      d.style.color = a.color;
+      if (a.html != null) d.innerHTML = a.html; // Rich-Text (gemischte Größen)
+      else d.textContent = a.text;
+      html.appendChild(d);
+      a._w = a.w; a._h = d.offsetHeight;
     } else if (a.type === "image") {
       const img = document.createElement("img");
       img.className = "imgAnnot";
@@ -872,6 +971,7 @@ function annotBBox(a) {
     }
     case "text": return { x: a.x, y: a.y, w: a._w || 40, h: a._h || a.size * 1.3 };
     case "textedit": return { x: a.x, y: a.y, w: Math.max(a.w, a._w || 0), h: Math.max(a.h, a._h || 0) };
+    case "textbox": return { x: a.x, y: a.y, w: a.w, h: Math.max(a.h, a._h || 0) };
     case "note": return { x: a.x, y: a.y, w: NOTE_SIZE, h: NOTE_SIZE };
     case "textmark": {
       const x0 = Math.min(...a.rects.map((r) => r.x)), y0 = Math.min(...a.rects.map((r) => r.y));
@@ -885,7 +985,7 @@ function annotBBox(a) {
   }
 }
 
-const RESIZABLE = new Set(["rect", "ellipse", "whiteout", "image", "textedit"]);
+const RESIZABLE = new Set(["rect", "ellipse", "whiteout", "image", "textedit", "textbox"]);
 
 function renderSelBox() {
   $$(".selBox").forEach((e) => e.remove());
@@ -997,7 +1097,7 @@ function editSelectedText() {
   if (!entry || !entry._el) return false;
   const a = entry.annots.find((x) => x.id === state.sel.annotId);
   if (!a) return false;
-  if (a.type === "text") {
+  if (a.type === "text" || a.type === "textbox") {
     const div = entry._el.querySelector(`.txtAnnot[data-id="${a.id}"]`);
     if (div) { startEditText(entry, a, div); return true; }
   } else if (a.type === "note") {
@@ -1089,7 +1189,7 @@ function onHitDown(entry, el, e) {
     };
   } else if (tool === "line" || tool === "arrow") {
     a = { id: uid(), type: tool, x1: p0.x, y1: p0.y, x2: p0.x, y2: p0.y, color: state.color, width: state.strokeW };
-  } else if (tool === "rect" || tool === "ellipse" || tool === "whiteout") {
+  } else if (tool === "rect" || tool === "ellipse" || tool === "whiteout" || tool === "textbox") {
     a = { id: uid(), type: tool, x: p0.x, y: p0.y, w: 0, h: 0, color: state.color, width: state.strokeW };
   } else {
     return;
@@ -1123,8 +1223,18 @@ function onHitDown(entry, el, e) {
     // Mini-Geste = verwerfen
     const b = annotBBox(a);
     const tiny = (a.type === "path" && a.points.length < 2) || (a.type !== "path" && b.w < 3 && b.h < 3);
-    if (tiny) entry.annots.pop();
-    else { pushUndo(entry, before); setDirty(); }
+    if (tiny) { entry.annots.pop(); renderAnnots(entry); return; }
+    if (a.type === "textbox") {
+      // Direkt in den Bearbeitungsmodus wechseln, damit der Absatztext eingetippt werden kann
+      delete a.width;
+      a.text = ""; a.color = state.color; a.size = state.fontSize;
+      entry._textBefore = before;
+      renderAnnots(entry);
+      const div = entry._el.querySelector(`.txtAnnot[data-id="${a.id}"]`);
+      if (div) startEditText(entry, a, div, true);
+      return;
+    }
+    pushUndo(entry, before); setDirty();
     renderAnnots(entry);
   };
 
@@ -1145,7 +1255,18 @@ function createTextAnnot(entry, p) {
   if (div) startEditText(entry, a, div, true);
 }
 
+/* Aktuell im Rich-Text-Modus editierte Textbox. Erlaubt der Toolbar (Schriftgröße/
+   Farbe), auf die Auswahl zu wirken, ohne dass der Fokusverlust die Bearbeitung
+   beendet. null, wenn gerade keine Textbox bearbeitet wird. */
+let activeTBEdit = null;
+
+const cleanTbText = (s) => s.replace(/ /g, " ").split(ZWSP).join("").replace(/\n$/, "");
+
 function startEditText(entry, a, div, isNew) {
+  const isTB = a.type === "textbox";
+  // Zustand vor der Bearbeitung für Undo (a steckt bereits mit altem Inhalt in annots)
+  const editBefore = isNew ? entry._textBefore : deep(entry.annots);
+
   div.contentEditable = "true";
   div.classList.add("editing");
   div.focus();
@@ -1156,27 +1277,100 @@ function startEditText(entry, a, div, isNew) {
   const sel = getSelection();
   sel.removeAllRanges(); sel.addRange(range);
 
+  let savedRange = sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+  const remember = () => {
+    const s = getSelection();
+    if (s.rangeCount && div.contains(s.anchorNode)) savedRange = s.getRangeAt(0).cloneRange();
+  };
+
+  if (isTB) {
+    document.addEventListener("selectionchange", remember);
+    activeTBEdit = {
+      a, div,
+      getRange: () => savedRange,
+      setRange: (r) => { savedRange = r; },
+      focusBack: () => {
+        div.focus();
+        if (savedRange) { const s = getSelection(); s.removeAllRanges(); s.addRange(savedRange); }
+      },
+    };
+  }
+
   const finish = () => {
-    div.removeEventListener("blur", finish);
+    div.removeEventListener("blur", onBlur);
+    if (isTB) {
+      document.removeEventListener("selectionchange", remember);
+      if (activeTBEdit && activeTBEdit.div === div) activeTBEdit = null;
+      a.html = div.innerHTML;
+    }
     div.contentEditable = "false";
     div.classList.remove("editing");
-    const txt = div.innerText.replace(/ /g, " ").replace(/\n$/, "");
-    const before = isNew ? entry._textBefore : deep(entry.annots.map((x) => x.id === a.id ? { ...x, text: a.text } : x));
+    const txt = cleanTbText(div.innerText);
     a.text = txt;
     if (!txt.trim()) {
       entry.annots = entry.annots.filter((x) => x.id !== a.id);
-      if (!isNew) pushUndo(entry, before);
+      if (!isNew) pushUndo(entry, editBefore);
     } else {
-      pushUndo(entry, before); setDirty();
+      pushUndo(entry, editBefore); setDirty();
     }
     entry._textBefore = null;
     renderAnnots(entry);
   };
-  div.addEventListener("blur", finish);
+
+  // Klick auf ein Toolbar-Bedienelement (Schriftgröße/Farbe) darf die Textbox-
+  // Bearbeitung nicht beenden — sonst ließe sich die Auswahl nicht formatieren.
+  const onBlur = (e) => {
+    if (isTB && e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest("#toolbar")) {
+      remember();
+      return;
+    }
+    finish();
+  };
+  div.addEventListener("blur", onBlur);
   div.addEventListener("keydown", (e) => {
     if (e.key === "Escape") { e.preventDefault(); div.blur(); }
     e.stopPropagation();
   });
+}
+
+/* Schriftgröße auf die aktuelle Auswahl der gerade editierten Textbox anwenden.
+   Ohne Auswahl (nur Cursor) gilt sie für neu getippten Text ab dem Cursor.
+   Gibt true zurück, wenn eine Textbox aktiv bearbeitet wurde. */
+function applyFontSizeToActiveTextbox(size) {
+  if (!activeTBEdit) return false;
+  const { div } = activeTBEdit;
+  const sel = getSelection();
+  // Gemerkte Auswahl bevorzugen — die Live-Selektion ist unzuverlässig, sobald der
+  // Fokus auf dem Toolbar-Dropdown liegt.
+  let range = activeTBEdit.getRange();
+  if (!range && sel.rangeCount && div.contains(sel.anchorNode)) range = sel.getRangeAt(0);
+  if (!range) { activeTBEdit.focusBack(); return true; }
+
+  const span = document.createElement("span");
+  span.style.fontSize = size + "px";
+  let newRange;
+  if (range.collapsed) {
+    // Zukünftiger Text: leeres Span mit Platzhalter, Cursor hinein
+    span.appendChild(document.createTextNode(ZWSP));
+    range.insertNode(span);
+    newRange = document.createRange();
+    newRange.setStart(span.firstChild, 1); newRange.collapse(true);
+  } else {
+    const frag = range.extractContents();
+    // innere Größenangaben entfernen, damit die neue Größe durchgreift
+    if (frag.querySelectorAll) frag.querySelectorAll("[style]").forEach((el) => { el.style.fontSize = ""; });
+    span.appendChild(frag);
+    range.insertNode(span);
+    newRange = document.createRange();
+    newRange.selectNodeContents(span);
+  }
+  activeTBEdit.setRange(newRange.cloneRange());
+  sel.removeAllRanges(); sel.addRange(newRange);
+  activeTBEdit.a.html = div.innerHTML;
+  activeTBEdit.a.text = cleanTbText(div.innerText);
+  setDirty();
+  activeTBEdit.focusBack();
+  return true;
 }
 
 /* --------------------- Vorhandenen PDF-Text bearbeiten ------------------ */
@@ -1570,6 +1764,24 @@ async function drawAnnotsToCanvas(entry, ctx, s) {
       for (let i = 0; i < lines.length; i++) {
         ctx.fillText(lines[i], (a.x + (isTe ? 2 : 0)) * s, (a.y + (isTe ? 1.5 : 0) + a.size * 0.93 + i * a.size * 1.25) * s);
       }
+    } else if (a.type === "textbox" && (a.text || "").trim()) {
+      ctx.textBaseline = "alphabetic";
+      ctx.fillStyle = a.color;
+      const pad = 2;
+      const maxW = Math.max(4, a.w - pad * 2);
+      const measure = (t, sz) => { ctx.font = `${sz * s}px Helvetica, Arial, sans-serif`; return ctx.measureText(t).width / s; };
+      const lines = layoutRichRuns(tbRuns(a), a.size, maxW, measure);
+      let yTop = a.y + pad;
+      for (const ln of lines) {
+        let x = a.x + pad;
+        const baseY = yTop + ln.ascent * 0.93;
+        for (const seg of ln.segs) {
+          ctx.font = `${seg.size * s}px Helvetica, Arial, sans-serif`;
+          ctx.fillText(seg.text, x * s, baseY * s);
+          x += ctx.measureText(seg.text).width / s;
+        }
+        yTop += ln.height;
+      }
     } else if (a.type === "image") {
       const im = await imageElFor(a.imgId);
       if (im) ctx.drawImage(im, a.x * s, a.y * s, a.w * s, a.h * s);
@@ -1823,6 +2035,25 @@ async function exportPdf(entries, filename) {
               color: hexToRgb(a.color), rotate: degrees(rot),
             });
           }
+        } else if (a.type === "textbox" && (a.text || "").trim()) {
+          const pad = 2;
+          const maxW = Math.max(4, a.w - pad * 2);
+          const lines = layoutRichRuns(tbRuns(a), a.size, maxW,
+            (t, sz) => font.widthOfTextAtSize(sanitizeWinAnsi(t), sz));
+          let yTop = a.y + pad;
+          for (const ln of lines) {
+            let x = a.x + pad;
+            const baseY = yTop + ln.ascent * 0.93;
+            for (const seg of ln.segs) {
+              const st = sanitizeWinAnsi(seg.text);
+              if (st) {
+                const [X, Y] = toPdf(x, baseY);
+                page.drawText(st, { x: X, y: Y, size: seg.size, font, color: hexToRgb(a.color), rotate: degrees(rot) });
+                x += font.widthOfTextAtSize(st, seg.size);
+              }
+            }
+            yTop += ln.height;
+          }
         } else if (a.type === "textmark") {
           for (const r of a.rects) {
             if (a.mode === "highlight") {
@@ -1871,13 +2102,27 @@ async function exportPdf(entries, filename) {
 
     const bytes = await out.save();
     if (window.electronAPI) {
-      // Echter Speichern-Dialog, Vorgabe: Ursprungsordner der Datei
+      // Bekanntes Original → Überschreiben anbieten; sonst "Speichern unter"-Dialog.
       const r = await window.electronAPI.savePdf({
         suggestedName: filename,
         defaultDir: state.docDir,
+        originalPath: state.docPath,
         bytes,
       });
-      if (r && r.ok) { setStatus(`Gespeichert: ${r.path}`); return true; }
+      if (r && r.ok) {
+        // Gespeicherte Datei wird zum aktuellen Dokument (weitere Speicherungen dorthin)
+        if (r.path) {
+          state.docPath = r.path;
+          if (r.dir) state.docDir = r.dir;
+          if (r.name) {
+            state.docName = r.name;
+            $("#stDoc").textContent = r.name;
+            document.title = r.name + " — BESTER PDF Editor";
+          }
+        }
+        setStatus(`Gespeichert: ${r.path}`);
+        return true;
+      }
       if (r && r.canceled) { setStatus("Speichern abgebrochen."); return false; }
       throw new Error((r && r.error) || "Speichern fehlgeschlagen");
     }
@@ -1919,6 +2164,7 @@ const TOOL_HINTS = {
   rect: "Rechteck aufziehen · Shift: Quadrat",
   ellipse: "Ellipse aufziehen · Shift: Kreis",
   text: "Auf die Seite klicken und Text tippen",
+  textbox: "Bereich aufziehen und Absatztext eintippen — Text bricht automatisch um",
   textedit: "Auf eine Textzeile im Dokument klicken, um sie zu ersetzen",
   whiteout: "Bereich aufziehen, der weiß abgedeckt wird",
   note: "Auf die Seite klicken, um eine Notiz anzuheften (Doppelklick: bearbeiten)",
@@ -1962,7 +2208,12 @@ function wireEvents() {
 
   $("#inpColor").addEventListener("input", (e) => { state.color = e.target.value; applyStyleToSelection(); });
   $("#inpWidth").addEventListener("change", (e) => { state.strokeW = +e.target.value; applyStyleToSelection(); });
-  $("#inpFontSize").addEventListener("change", (e) => { state.fontSize = +e.target.value; applyStyleToSelection(); });
+  $("#inpFontSize").addEventListener("change", (e) => {
+    state.fontSize = +e.target.value;
+    // Wird gerade eine Textbox bearbeitet, nur die Auswahl/den neuen Text skalieren
+    if (applyFontSizeToActiveTextbox(state.fontSize)) return;
+    applyStyleToSelection();
+  });
 
   $("#btnUndo").addEventListener("click", doUndo);
   $("#btnRedo").addEventListener("click", doRedo);
@@ -2039,7 +2290,7 @@ function wireEvents() {
     if (e.altKey && e.key === "ArrowRight") { e.preventDefault(); goForward(); return; }
     if (typing) return;
 
-    const toolKeys = { v: "select", p: "pen", h: "highlight", l: "line", a: "arrow", r: "rect", e: "ellipse", t: "text", b: "textedit", w: "whiteout", n: "note" };
+    const toolKeys = { v: "select", p: "pen", h: "highlight", l: "line", a: "arrow", r: "rect", e: "ellipse", t: "text", x: "textbox", b: "textedit", w: "whiteout", n: "note" };
     const k = e.key.toLowerCase();
     // H mit aktiver Textauswahl = Auswahl markieren statt Werkzeugwechsel
     if (k === "h" && getSelectionInfo()) { e.preventDefault(); createTextmark("highlight"); return; }
@@ -2090,10 +2341,19 @@ function applyStyleToSelection() {
   if (!entry) return;
   const a = entry.annots.find((x) => x.id === state.sel.annotId);
   if (!a) return;
+  // Wird die Textbox gerade bearbeitet, kein renderAnnots (würde die Bearbeitung
+  // abbrechen). Farbe wirkt live auf die ganze Box, Fokus bleibt im Editor.
+  if (activeTBEdit && activeTBEdit.a === a) {
+    a.color = state.color;
+    activeTBEdit.div.style.color = state.color;
+    setDirty();
+    activeTBEdit.focusBack();
+    return;
+  }
   const before = deep(entry.annots);
   if ("color" in a && a.type !== "whiteout" && a.type !== "image") a.color = state.color;
-  if ("width" in a && a.type !== "text" && a.type !== "textedit") a.width = state.strokeW;
-  if (a.type === "text" || a.type === "textedit") a.size = state.fontSize;
+  if ("width" in a && a.type !== "text" && a.type !== "textedit" && a.type !== "textbox") a.width = state.strokeW;
+  if (a.type === "text" || a.type === "textedit" || a.type === "textbox") a.size = state.fontSize;
   pushUndo(entry, before);
   renderAnnots(entry);
 }
@@ -2113,8 +2373,7 @@ setStatus("PDF öffnen oder per Drag & Drop hierher ziehen.");
       const f = await window.electronAPI.getOpenFile();
       if (f && f.error) throw new Error(f.error);
       if (f) {
-        state.docDir = f.dir;
-        await openFile(new File([f.data], f.name, { type: "application/pdf" }), false);
+        await openFile(new File([f.data], f.name, { type: "application/pdf" }), false, f.path || null);
       }
     } catch (err) {
       setStatus("Automatisches Öffnen fehlgeschlagen: " + err.message);
