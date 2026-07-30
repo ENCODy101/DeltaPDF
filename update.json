@@ -1,0 +1,5 @@
+{
+  "version": "1.0.0",
+  "notes": "Erstes Release: lokaler PDF-Editor mit Anmerkungen, Signatur und Claude-Assistent.",
+  "download": "https://github.com/ENCODy101/DeltaPDF/releases/latest/download/DeltaPDF-Setup.exe"
+}
