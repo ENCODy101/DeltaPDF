@@ -1,4 +1,4 @@
-# BESTER PDF Editor — Windows-Launcher
+# DeltaPDF — Windows-Launcher
 # Startet einen lokalen Mini-Webserver (nur 127.0.0.1) für die App und die
 # übergebene PDF-Datei und öffnet den Standardbrowser. Beendet sich nach
 # 5 Minuten ohne Anfragen selbst (die geladene Seite läuft dann weiter,

@@ -1,5 +1,5 @@
 /* =========================================================================
- * BESTER PDF Editor — lokaler PDF-Editor (Vorbild: PDF-XChange)
+ * DeltaPDF — lokaler PDF-Editor (Vorbild: PDF-XChange)
  * Rendering: pdf.js  ·  Speichern/Bearbeiten: pdf-lib  ·  100 % offline
  * ========================================================================= */
 "use strict";
@@ -142,7 +142,7 @@ async function openFile(file, merge, srcPath) {
       if (p) { state.docPath = p; state.docDir = p.replace(/[\\/][^\\/]*$/, ""); }
       document.body.classList.add("has-doc");
       $("#stDoc").textContent = file.name;
-      document.title = file.name + " — BESTER PDF Editor";
+      document.title = file.name + " — DeltaPDF";
     } else {
       $("#stDoc").textContent = state.docName + " (+" + file.name + ")";
       setDirty();
@@ -1944,7 +1944,7 @@ async function exportPdf(entries, filename) {
   setStatus("Exportiere PDF …");
   try {
     const out = await PDFDocument.create();
-    out.setProducer("BESTER PDF Editor");
+    out.setProducer("DeltaPDF");
     out.setModificationDate(new Date());
     const font = await out.embedFont(StandardFonts.Helvetica);
     const libDocs = new Map();
@@ -2117,7 +2117,7 @@ async function exportPdf(entries, filename) {
           if (r.name) {
             state.docName = r.name;
             $("#stDoc").textContent = r.name;
-            document.title = r.name + " — BESTER PDF Editor";
+            document.title = r.name + " — DeltaPDF";
           }
         }
         setStatus(`Gespeichert: ${r.path}`);

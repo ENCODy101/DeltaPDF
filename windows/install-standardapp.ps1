@@ -1,22 +1,22 @@
-# Registriert den BESTER PDF Editor in Windows als PDF-Anwendung (pro Benutzer,
+# Registriert den DeltaPDF in Windows als PDF-Anwendung (pro Benutzer,
 # kein Admin nötig). Danach erscheint er unter "Öffnen mit" und in den
 # Windows-Einstellungen bei den Standard-Apps.
 #
 # Hinweis: Windows 10/11 erlaubt Programmen NICHT, sich selbst als Standard zu
 # setzen — der letzte Schritt ist ein Klick des Benutzers:
-#   Rechtsklick auf eine PDF → "Öffnen mit" → "Immer" → BESTER PDF Editor
+#   Rechtsklick auf eine PDF → "Öffnen mit" → "Immer" → DeltaPDF
 param([switch]$OpenSettings)
 
 $ErrorActionPreference = "Stop"
 $dir = $PSScriptRoot
 $root = Split-Path -Parent $dir
 
-$progId = "BESTERPDF.Editor"
+$progId = "DeltaPDF.Editor"
 $cls = "HKCU:\Software\Classes"
 
 # Bevorzugt: echte Desktop-App (Electron, siehe build-electron.ps1);
 # Fallback: Browser-Variante über unsichtbaren Launcher.
-$exe = Join-Path $root "dist\BESTER-PDF-Editor\BESTER-PDF-Editor.exe"
+$exe = Join-Path $root "dist\DeltaPDF\DeltaPDF.exe"
 if (Test-Path $exe) {
   $cmd = "`"$exe`" `"%1`""
   $icon = "$exe,0"
@@ -31,7 +31,7 @@ if (Test-Path $exe) {
 
 # ProgID mit Open-Befehl und Icon
 New-Item -Force -Path "$cls\$progId\shell\open\command" | Out-Null
-Set-Item -Path "$cls\$progId" -Value "BESTER PDF Editor"
+Set-Item -Path "$cls\$progId" -Value "DeltaPDF"
 New-Item -Force -Path "$cls\$progId\DefaultIcon" | Out-Null
 Set-Item -Path "$cls\$progId\DefaultIcon" -Value $icon
 Set-Item -Path "$cls\$progId\shell\open\command" -Value $cmd
@@ -41,13 +41,13 @@ New-Item -Force -Path "$cls\.pdf\OpenWithProgIds" | Out-Null
 New-ItemProperty -Force -Path "$cls\.pdf\OpenWithProgIds" -Name $progId -Value "" -PropertyType String | Out-Null
 
 # Als Anwendung registrieren -> erscheint in Einstellungen > Standard-Apps
-$capPath = "HKCU:\Software\BESTERPDFEditor\Capabilities"
+$capPath = "HKCU:\Software\DeltaPDF\Capabilities"
 New-Item -Force -Path "$capPath\FileAssociations" | Out-Null
-Set-ItemProperty -Path $capPath -Name "ApplicationName" -Value "BESTER PDF Editor"
+Set-ItemProperty -Path $capPath -Name "ApplicationName" -Value "DeltaPDF"
 Set-ItemProperty -Path $capPath -Name "ApplicationDescription" -Value "Lokaler PDF-Editor: Anzeigen, Anmerkungen, Seiten verwalten, E-Plan-Querverweise"
 Set-ItemProperty -Path "$capPath\FileAssociations" -Name ".pdf" -Value $progId
 if (-not (Test-Path "HKCU:\Software\RegisteredApplications")) { New-Item -Force -Path "HKCU:\Software\RegisteredApplications" | Out-Null }
-New-ItemProperty -Force -Path "HKCU:\Software\RegisteredApplications" -Name "BESTER PDF Editor" -Value "Software\BESTERPDFEditor\Capabilities" -PropertyType String | Out-Null
+New-ItemProperty -Force -Path "HKCU:\Software\RegisteredApplications" -Name "DeltaPDF" -Value "Software\DeltaPDF\Capabilities" -PropertyType String | Out-Null
 
 # Explorer über geänderte Zuordnungen informieren
 Add-Type -Namespace Win32 -Name Shell -MemberDefinition @'
@@ -61,7 +61,7 @@ Write-Host "Registrierung abgeschlossen." -ForegroundColor Green
 Write-Host ""
 Write-Host "Letzter Schritt (macht Windows absichtlich nur per Benutzerklick):"
 Write-Host "  Rechtsklick auf eine PDF-Datei -> 'Oeffnen mit' -> 'Andere App auswaehlen'"
-Write-Host "  -> 'BESTER PDF Editor' waehlen -> 'Immer' anklicken."
+Write-Host "  -> 'DeltaPDF' waehlen -> 'Immer' anklicken."
 Write-Host ""
-Write-Host "Alternativ: Einstellungen -> Apps -> Standard-Apps -> BESTER PDF Editor -> .pdf zuweisen."
+Write-Host "Alternativ: Einstellungen -> Apps -> Standard-Apps -> DeltaPDF -> .pdf zuweisen."
 if ($OpenSettings) { Start-Process "ms-settings:defaultapps" }

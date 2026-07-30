@@ -1,5 +1,5 @@
 /* =========================================================================
- * BESTER PDF Editor — Claude-Assistent (Renderer-Teil)
+ * DeltaPDF — Claude-Assistent (Renderer-Teil)
  * Alle API-Aufrufe laufen im Hauptprozess (electron/main.js); hier nur UI,
  * Kontext-Zusammenbau und das Streaming ins Panel. Greift auf die globalen
  * Bausteine aus app.js zu (state, pageById, uid, deep, pushUndo, renderAnnots,
@@ -69,7 +69,7 @@
   }
 
   const SYS_BASE =
-    "Du bist der eingebaute KI-Assistent des \"BESTER PDF Editor\". " +
+    "Du bist der eingebaute KI-Assistent von \"DeltaPDF\". " +
     "Du hilfst beim Verstehen, Zusammenfassen, Übersetzen und Formulieren von PDF-Inhalten. " +
     "Antworte knapp und sachlich in der Sprache des Nutzers bzw. des Dokuments. " +
     "Beziehe dich nur auf den bereitgestellten Kontext; wenn eine Information dort fehlt, sage das offen.";

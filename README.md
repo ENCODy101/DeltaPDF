@@ -1,4 +1,4 @@
-# 📄 BESTER PDF Editor
+# 📐 DeltaPDF
 
 Ein schneller, vollständig **lokaler** PDF-Editor im Browser — inspiriert von
 [PDF-XChange Editor](https://www.pdf-xchange.com/product/pdf-xchange-editor):
@@ -20,7 +20,7 @@ und legt die App-Dateien hinein:
 powershell -ExecutionPolicy Bypass -File windows\build-electron.ps1
 ```
 
-Ergebnis: `dist\BESTER-PDF-Editor\BESTER-PDF-Editor.exe` — eigenes Fenster,
+Ergebnis: `dist\DeltaPDF\DeltaPDF.exe` — eigenes Fenster,
 eigener Taskleisten-Eintrag, nimmt PDF-Pfade als Argument entgegen
 (Doppelklick auf PDFs nach Registrierung, s. u.), und **Speichern öffnet
 einen echten Dialog** mit dem Ursprungsordner der Datei als Vorgabe
@@ -40,8 +40,8 @@ powershell -ExecutionPolicy Bypass -File windows\install-standardapp.ps1
 Danach den letzten Schritt bestätigen — Windows erlaubt das aus
 Sicherheitsgründen nur per Benutzerklick:
 **Rechtsklick auf eine PDF → „Öffnen mit“ → „Andere App auswählen“ →
-BESTER PDF Editor → „Immer“.**
-(Alternativ: Einstellungen → Apps → Standard-Apps → BESTER PDF Editor.)
+DeltaPDF → „Immer“.**
+(Alternativ: Einstellungen → Apps → Standard-Apps → DeltaPDF.)
 
 Ab dann öffnet ein Doppelklick auf jede PDF den Editor mit genau dieser Datei.
 Das Skript registriert bevorzugt die **Electron-Exe** (falls

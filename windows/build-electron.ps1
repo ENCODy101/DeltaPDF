@@ -1,4 +1,4 @@
-# Baut die Electron-Desktop-App nach dist\BESTER-PDF-Editor\ zusammen.
+# Baut die Electron-Desktop-App nach dist\DeltaPDF\ zusammen.
 # Kein Node/npm nötig: nutzt die Electron-Runtime aus tools\ (Zip) und legt
 # die App-Dateien in resources\app ab. Nach Code-Änderungen einfach erneut
 # ausführen.
@@ -6,7 +6,7 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $version = "33.2.0"
 $zip = Join-Path $root "tools\electron-v$version-win32-x64.zip"
-$dist = Join-Path $root "dist\BESTER-PDF-Editor"
+$dist = Join-Path $root "dist\DeltaPDF"
 
 if (-not (Test-Path $zip)) {
   Write-Host "Lade Electron v$version herunter ..."
@@ -16,7 +16,7 @@ if (-not (Test-Path $zip)) {
 }
 
 # Laufende Instanzen blockieren das Überschreiben der Exe
-$running = Get-Process "BESTER-PDF-Editor" -ErrorAction SilentlyContinue
+$running = Get-Process "DeltaPDF" -ErrorAction SilentlyContinue
 if ($running) {
   Write-Host "Beende laufende Editor-Instanz(en) ..."
   $running | Stop-Process -Force
@@ -38,7 +38,7 @@ foreach ($d in "css", "js", "libs", "electron") {
   Copy-Item -Recurse (Join-Path $root $d) (Join-Path $app $d)
 }
 
-Rename-Item "$dist\electron.exe" "BESTER-PDF-Editor.exe"
+Rename-Item "$dist\electron.exe" "DeltaPDF.exe"
 
 # Exe-Metadaten setzen (Name in "Öffnen mit", Explorer-Eigenschaften, Icon)
 $rcedit = Join-Path $root "tools\rcedit-x64.exe"
@@ -47,13 +47,13 @@ if (-not (Test-Path $rcedit)) {
   $ProgressPreference = "SilentlyContinue"
   Invoke-WebRequest -Uri "https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe" -OutFile $rcedit
 }
-$exe = "$dist\BESTER-PDF-Editor.exe"
+$exe = "$dist\DeltaPDF.exe"
 & $rcedit $exe `
-  --set-version-string "FileDescription" "BESTER PDF Editor" `
-  --set-version-string "ProductName" "BESTER PDF Editor" `
+  --set-version-string "FileDescription" "DeltaPDF" `
+  --set-version-string "ProductName" "DeltaPDF" `
   --set-version-string "CompanyName" "Hannes Schnell" `
   --set-version-string "LegalCopyright" "(c) Hannes Schnell" `
-  --set-version-string "OriginalFilename" "BESTER-PDF-Editor.exe" `
+  --set-version-string "OriginalFilename" "DeltaPDF.exe" `
   --set-file-version "1.0.0" `
   --set-product-version "1.0.0" `
   --set-icon (Join-Path $root "electron\icon.ico")
@@ -72,5 +72,5 @@ if (Test-Path $mui) {
 }
 
 Write-Host ""
-Write-Host "Fertig: $dist\BESTER-PDF-Editor.exe" -ForegroundColor Green
+Write-Host "Fertig: $dist\DeltaPDF.exe" -ForegroundColor Green
 Write-Host "Dateizuordnung aktualisieren: windows\install-standardapp.ps1 erneut ausfuehren."

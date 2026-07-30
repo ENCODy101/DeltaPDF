@@ -1,5 +1,5 @@
 /* =========================================================================
- * BESTER PDF Editor — Signatur (Fill & Sign)
+ * DeltaPDF — Signatur (Fill & Sign)
  * Unterschrift zeichnen / tippen / als Bild importieren, optional lokal
  * speichern (localStorage) und als Bild-Anmerkung platzieren. Setzt auf die
  * vorhandene Bild-Pipeline auf: insertImage(blob) erzeugt ein skalier- und
@@ -12,7 +12,7 @@
   const dlg = el("signDlg");
   if (!dlg || !el("btnSign")) return;
 
-  const STORE_KEY = "besterpdf.signatures";
+  const STORE_KEY = "deltapdf.signatures";
   const canvas = el("signCanvas");
   const ctx = canvas.getContext("2d");
 

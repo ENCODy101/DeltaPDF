@@ -6,7 +6,7 @@ $html = $html -replace '</body>', '<script src="test/selftest-inject.js"></scrip
 
 $edge = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 if (-not (Test-Path $edge)) { $edge = 'C:\Program Files\Microsoft\Edge\Application\msedge.exe' }
-$domFile = Join-Path $env:TEMP 'besterpdf_selftest_dom.html'
+$domFile = Join-Path $env:TEMP 'deltapdf_selftest_dom.html'
 $url = 'file:///' + ($root -replace '\\', '/') + '/selftest.html'
 
 & $edge --headless=new --disable-gpu --no-first-run --virtual-time-budget=60000 --dump-dom $url 2>$null |

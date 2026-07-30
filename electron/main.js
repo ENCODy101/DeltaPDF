@@ -1,11 +1,11 @@
-/* BESTER PDF Editor — Electron-Hauptprozess */
+/* DeltaPDF — Electron-Hauptprozess */
 "use strict";
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell, safeStorage } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const https = require("https");
 
-const SMOKETEST = process.env.BESTER_SMOKETEST === "1";
+const SMOKETEST = process.env.DELTAPDF_SMOKETEST === "1";
 
 function pickPdfArg(argv) {
   // Windows übergibt den Dateipfad als letztes Argument
