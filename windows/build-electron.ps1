@@ -38,6 +38,15 @@ foreach ($d in "css", "js", "libs", "electron") {
   Copy-Item -Recurse (Join-Path $root $d) (Join-Path $app $d)
 }
 
+# Build-Info fuer den Update-Check: Version (aus package.json) + Commit + Zeit.
+# Landet in resources\app\electron\build-info.json und wird vom Hauptprozess gelesen.
+$pkg = Get-Content -Raw (Join-Path $root "package.json") | ConvertFrom-Json
+$sha = ""
+try { $sha = (git -C $root rev-parse --short HEAD).Trim() } catch { }
+$info = [ordered]@{ version = $pkg.version; sha = $sha; builtAt = (Get-Date).ToString("s") } | ConvertTo-Json -Compress
+[IO.File]::WriteAllText((Join-Path $app "electron\build-info.json"), $info, (New-Object System.Text.UTF8Encoding $false))
+Write-Host "build-info.json: v$($pkg.version) ($sha)"
+
 Rename-Item "$dist\electron.exe" "DeltaPDF.exe"
 
 # Exe-Metadaten setzen (Name in "Öffnen mit", Explorer-Eigenschaften, Icon)

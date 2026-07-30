@@ -300,3 +300,121 @@ ipcMain.handle("claude:chat", (e, payload) => {
     req.end();
   });
 });
+
+/* ---------------- Auto-Update ---------------- */
+// Prueft beim Start, ob auf dem release-Branch eine neuere Version steht
+// (raw update.json, ohne Login), und laedt auf Wunsch das Setup herunter und
+// startet es. Nutzt nur Node-Bordmittel (https), keine Dependency.
+
+function readBuildInfo() {
+  try {
+    const p = path.join(__dirname, "build-info.json");
+    if (fs.existsSync(p)) return JSON.parse(fs.readFileSync(p, "utf8"));
+  } catch (err) { }
+  // Fallback (z. B. aus dem Quellbaum gestartet): Version aus package.json
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8"));
+    return { version: pkg.version || "0.0.0", sha: "", builtAt: "" };
+  } catch (err) { return { version: "0.0.0", sha: "", builtAt: "" }; }
+}
+
+function repoSlug() {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8"));
+    const url = typeof pkg.repository === "string" ? pkg.repository : (pkg.repository && pkg.repository.url) || "";
+    const m = url.match(/github\.com[/:]+([^/]+)\/([^/.]+)/i);
+    if (m) return m[1] + "/" + m[2];
+  } catch (err) { }
+  return null;
+}
+
+// "1.2.0" vs "1.10.0" numerisch vergleichen -> >0, 0, <0
+function cmpVersion(a, b) {
+  const pa = String(a).split(".").map((n) => parseInt(n, 10) || 0);
+  const pb = String(b).split(".").map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d;
+  }
+  return 0;
+}
+
+// GET mit Redirect-Folge; ruft onData je Chunk (fuer Fortschritt), resolved mit
+// { ok, body?, total?, statusCode }.
+function httpsGet(url, onData, depth) {
+  depth = depth || 0;
+  return new Promise((resolve) => {
+    if (depth > 6) { resolve({ ok: false, error: "Zu viele Weiterleitungen" }); return; }
+    const req = https.get(url, { headers: { "User-Agent": "DeltaPDF-Updater" } }, (res) => {
+      if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location) {
+        res.resume();
+        resolve(httpsGet(res.headers.location, onData, depth + 1));
+        return;
+      }
+      if (res.statusCode !== 200) { res.resume(); resolve({ ok: false, error: "HTTP " + res.statusCode }); return; }
+      const total = parseInt(res.headers["content-length"] || "0", 10);
+      const chunks = [];
+      res.on("data", (c) => { chunks.push(c); if (onData) onData(c.length, total); });
+      res.on("end", () => resolve({ ok: true, buffer: Buffer.concat(chunks), total }));
+    });
+    req.on("error", (err) => resolve({ ok: false, error: err.message }));
+    req.setTimeout(20000, () => { req.destroy(); resolve({ ok: false, error: "Zeitueberschreitung" }); });
+  });
+}
+
+ipcMain.handle("update:getInfo", () => readBuildInfo());
+
+ipcMain.handle("update:check", async () => {
+  const slug = repoSlug();
+  if (!slug) return { ok: false, error: "Kein Repository konfiguriert." };
+  const url = `https://raw.githubusercontent.com/${slug}/release/update.json`;
+  const r = await httpsGet(url);
+  if (!r.ok) return { ok: false, error: r.error };
+  let latest;
+  try { latest = JSON.parse(r.buffer.toString("utf8")); } catch (err) { return { ok: false, error: "update.json unlesbar" }; }
+  const current = readBuildInfo().version;
+  const version = latest.version || "0.0.0";
+  return {
+    ok: true,
+    updateAvailable: cmpVersion(version, current) > 0,
+    current,
+    version,
+    notes: latest.notes || "",
+    downloadUrl: latest.download || latest.downloadUrl || `https://github.com/${slug}/releases/latest`,
+  };
+});
+
+ipcMain.handle("update:download", async (e, url) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  const dest = path.join(app.getPath("temp"), "DeltaPDF-Setup.exe");
+  let done = 0, lastPct = -1;
+  const r = await httpsGet(url, (chunkLen, total) => {
+    done += chunkLen;
+    if (!total || !win || win.isDestroyed()) return;
+    const pct = Math.round(done / total * 100);
+    if (pct !== lastPct) { lastPct = pct; win.webContents.send("update:progress", { pct }); }
+  });
+  if (!r.ok) return { ok: false, error: r.error };
+  try {
+    fs.writeFileSync(dest, r.buffer);
+    return { ok: true, path: dest };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle("update:run", (e, filePath) => {
+  try {
+    if (!filePath || !fs.existsSync(filePath)) return { ok: false, error: "Setup nicht gefunden" };
+    const child = require("child_process").spawn(filePath, [], { detached: true, stdio: "ignore" });
+    child.unref();
+    // App beenden, damit der Installer die Dateien ersetzen kann.
+    setTimeout(() => {
+      BrowserWindow.getAllWindows().forEach((w) => { w.__forceClose = true; });
+      app.quit();
+    }, 400);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});

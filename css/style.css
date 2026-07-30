@@ -460,3 +460,28 @@ dialog a { color: var(--accent); }
 .sign-actions { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
 .sign-actions .big-btn { margin: 0; }
 .sign-save-toggle { font-size: 12px; color: var(--fg-dim); display: flex; align-items: center; gap: 5px; }
+
+/* ===== Update-Hinweis ===== */
+#updateToast {
+  position: fixed; right: 18px; bottom: 18px; z-index: 100;
+  width: 320px; background: var(--bg2); color: var(--fg);
+  border: 1px solid var(--border); border-radius: 12px;
+  box-shadow: 0 8px 40px rgba(0,0,0,.55); padding: 14px 16px;
+  animation: utIn .25s ease;
+}
+@keyframes utIn { from { opacity: 0; transform: translateY(12px); } }
+#updateToast .ut-head { display: flex; align-items: center; margin-bottom: 8px; }
+#updateToast .ut-title { font-weight: 600; flex: 1; }
+#updateToast .ut-x { background: none; border: none; color: var(--fg-dim); cursor: pointer; font-size: 14px; }
+#updateToast .ut-x:hover { color: var(--fg); }
+#updateToast .ut-ver { font-size: 12px; color: var(--fg-dim); }
+#updateToast .ut-notes { font-size: 12px; margin-top: 6px; line-height: 1.45; white-space: pre-wrap; max-height: 120px; overflow-y: auto; }
+#updateToast .ut-actions { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+#updateToast .ut-now { margin: 0; padding: 8px 14px; }
+#updateToast .ut-now:disabled { opacity: .6; cursor: default; }
+#updateToast .ut-later { background: none; border: none; color: var(--fg-dim); cursor: pointer; font-size: 12px; }
+#updateToast .ut-later:hover { color: var(--fg); }
+#updateToast .ut-progress { margin-top: 10px; display: flex; align-items: center; gap: 8px; }
+#updateToast .ut-track { flex: 1; height: 6px; background: var(--bg3); border-radius: 3px; overflow: hidden; }
+#updateToast .ut-bar { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+#updateToast .ut-pct { font-size: 11px; color: var(--fg-dim); min-width: 34px; text-align: right; }

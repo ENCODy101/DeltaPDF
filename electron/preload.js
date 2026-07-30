@@ -20,3 +20,12 @@ contextBridge.exposeInMainWorld("claudeAPI", {
   onDelta: (cb) => { const l = (e, d) => cb(d); ipcRenderer.on("claude:delta", l); return () => ipcRenderer.removeListener("claude:delta", l); },
   onError: (cb) => { const l = (e, d) => cb(d); ipcRenderer.on("claude:error", l); return () => ipcRenderer.removeListener("claude:error", l); },
 });
+
+// Auto-Update: Pruefen / Herunterladen / Setup starten. Netzzugriff nur beim Pruefen.
+contextBridge.exposeInMainWorld("updateAPI", {
+  getInfo: () => ipcRenderer.invoke("update:getInfo"),
+  check: () => ipcRenderer.invoke("update:check"),
+  download: (url) => ipcRenderer.invoke("update:download", url),
+  run: (filePath) => ipcRenderer.invoke("update:run", filePath),
+  onProgress: (cb) => { const l = (e, d) => cb(d); ipcRenderer.on("update:progress", l); return () => ipcRenderer.removeListener("update:progress", l); },
+});

@@ -1,8 +1,8 @@
 # 📐 DeltaPDF
 
-Ein schneller, vollständig **lokaler** PDF-Editor im Browser — inspiriert von
+Ein schneller, vollständig **lokaler** PDF-Editor — inspiriert von
 [PDF-XChange Editor](https://www.pdf-xchange.com/product/pdf-xchange-editor):
-funktionsdicht, schnell, ohne Cloud, ohne Installation, ohne Abo.
+funktionsdicht, schnell, ohne Cloud, ohne Abo.
 
 ## Starten
 
