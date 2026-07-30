@@ -26,14 +26,22 @@ $iscc = Find-ISCC
 if (-not $iscc) {
   Write-Host "Inno-Setup-Compiler nicht gefunden - lade und installiere nach tools\innosetup ..."
   $dir = Join-Path $root "tools\innosetup"
-  $setup = Join-Path $root "tools\innosetup-6.2.2.exe"
+  $setup = Join-Path $root "tools\innosetup-latest.exe"
   if (-not (Test-Path $setup)) {
     $ProgressPreference = "SilentlyContinue"
-    Invoke-WebRequest -Uri "https://files.jrsoftware.org/is/6/innosetup-6.2.2.exe" -OutFile $setup
+    # Aktuelle Version dynamisch von der Download-Seite holen (feste URLs veralten / 404).
+    $url = "https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe"
+    try {
+      $page = Invoke-WebRequest -Uri "https://jrsoftware.org/isdl.php" -UseBasicParsing
+      $m = [regex]::Match($page.Content, 'https://[^"'']*innosetup-[0-9.]+\.exe')
+      if ($m.Success) { $url = $m.Value }
+    } catch { }
+    Write-Host "Lade Inno Setup: $url"
+    Invoke-WebRequest -Uri $url -OutFile $setup
   }
-  # Stiller Install in ein eigenes Verzeichnis (kein Startmenue/keine Assoziationen).
+  # Stiller Install in ein eigenes Verzeichnis; /CURRENTUSER = ohne Admin/UAC.
   $p = Start-Process -FilePath $setup -ArgumentList @(
-    "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/NOICONS", "/DIR=$dir"
+    "/VERYSILENT", "/CURRENTUSER", "/SUPPRESSMSGBOXES", "/NORESTART", "/NOICONS", "/DIR=$dir"
   ) -Wait -PassThru
   $iscc = Find-ISCC
   if (-not $iscc) {
