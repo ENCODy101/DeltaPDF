@@ -1011,8 +1011,29 @@ function renderSelBox() {
   entry._el.appendChild(box);
 }
 
+// Toolbar (Farbe/Schriftgroesse/Staerke) an die ausgewaehlte Anmerkung angleichen,
+// damit die Regler zeigen, was gerade selektiert ist.
+function syncToolbarToAnnot(a) {
+  if (!a) return;
+  if (a.color && a.type !== "whiteout" && a.type !== "image" && /^#[0-9a-f]{6}$/i.test(a.color)) {
+    state.color = a.color;
+    $("#inpColor").value = a.color;
+  }
+  if ((a.type === "text" || a.type === "textedit" || a.type === "textbox") && a.size) {
+    state.fontSize = a.size;
+    const fs = $("#inpFontSize");
+    if ([...fs.options].some((o) => +o.value === a.size)) fs.value = String(a.size);
+  }
+  if ("width" in a && a.type !== "text" && a.type !== "textedit" && a.type !== "textbox") {
+    state.strokeW = a.width;
+    const wi = $("#inpWidth");
+    if ([...wi.options].some((o) => +o.value === a.width)) wi.value = String(a.width);
+  }
+}
+
 function selectAnnot(entry, annotId) {
   state.sel = annotId ? { pageId: entry.id, annotId } : null;
+  if (state.sel) syncToolbarToAnnot(entry.annots.find((x) => x.id === annotId));
   renderSelBox();
 }
 
@@ -1247,7 +1268,10 @@ function onHitDown(entry, el, e) {
 
 function createTextAnnot(entry, p) {
   const before = deep(entry.annots);
-  const a = { id: uid(), type: "text", x: p.x, y: p.y, text: "", color: state.color, size: state.fontSize };
+  // Klickpunkt auf die vertikale Mitte der ersten Textzeile legen (Zeilenhoehe
+  // 1.25), damit die Box unter dem Cursor entsteht statt darunter/rechts versetzt.
+  const size = state.fontSize;
+  const a = { id: uid(), type: "text", x: p.x, y: Math.max(0, p.y - size * 0.625), text: "", color: state.color, size };
   entry.annots.push(a);
   entry._textBefore = before;
   renderAnnots(entry);
